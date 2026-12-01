@@ -87,7 +87,7 @@ async function files(cwd, prefix = "") {
 const requestedTasks = process.argv.includes("--tasks")
   ? process.argv[process.argv.indexOf("--tasks") + 1].split(",")
   : ["W04", "W06"];
-if (requestedTasks.some((id) => !["W04", "W06"].includes(id)))
+if (requestedTasks.some((id) => !["W04", "W06", "W08"].includes(id)))
   throw Error("Unknown cross-provider scenario");
 const requestedModels = process.argv.includes("--models")
   ? process.argv[process.argv.indexOf("--models") + 1].split(",")
@@ -109,6 +109,7 @@ if (
 for (const [id, defaultCoordinator] of [
   ["W04", "claude-haiku-5-5"],
   ["W06", "claude-opus-5-5"],
+  ["W08", "claude-sonnet-5-5"],
 ].filter(([id]) => requestedTasks.includes(id)))
   for (const workerModel of requestedModels) {
     const coordinator = fixedCoordinator ?? defaultCoordinator;

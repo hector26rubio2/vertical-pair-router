@@ -15,7 +15,11 @@ const flag = (name) =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;
 const suite = flag("--suite") ?? "functions";
 if (!["functions", "workflows"].includes(suite)) throw new Error("Unknown benchmark suite");
-const tasks = suite === "workflows" ? workflowTasks : benchmarkTasks;
+const suiteTasks = suite === "workflows" ? workflowTasks : benchmarkTasks;
+const selectedTasks = flag("--tasks")?.split(",");
+if (selectedTasks?.some(id => !suiteTasks.some(task => task.id === id)))
+  throw Error("Unknown requested task");
+const tasks = suiteTasks.filter(task => !selectedTasks || selectedTasks.includes(task.id));
 const testCount = (task) => task.checks?.length ?? task.cases.length;
 const root = resolve(".");
 const directory = resolve(flag("--resume") ?? join(root, ".tmp", "routing-matrix-" + Date.now()));
@@ -44,6 +48,9 @@ const arms = [
   },
 ];
 const selectedArms = flag("--arms")?.split(",");
+// Keep the historical default matrix and its provider usage unchanged.
+if (selectedArms?.includes("sonnet-opus"))
+  arms.push({id: "sonnet-opus", coordinator: "claude-sonnet-5-5", executor: "claude-opus-5-5"});
 if (selectedArms?.some((id) => !arms.some((arm) => arm.id === id)))
   throw new Error("Unknown requested arm");
 const specHash = hash(JSON.stringify(tasks));
