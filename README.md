@@ -67,6 +67,46 @@ El ledger está en `~/.vpr/usage`. Guarda contadores e identificadores locales y
 
 En `block`, un contexto sin verificar puede detener el turno Haiku. La tabla describe el **plugin instalado en Claude**. Los workers iniciados por `vpr agent run` usan la suscripción nativa y los permisos de su perfil. [Configuración de proveedores](docs/operations/pilot-and-release.md).
 
+## Comparativa de consumo
+
+Ensayos del **17 de noviembre de 2026**. Cada estrategia recibió la misma tarea y las mismas pruebas externas dentro de cada nivel. Los USD son estimaciones de referencia con los precios del ensayo. El tiempo abarca la ejecución del agente, sin sumar la comprobación posterior.
+
+| Tarea | Estrategia | Pruebas aprobadas | Tokens totales | Tiempo | USD de referencia |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Simple · corrección | Sonnet solo | 5/5 | 11.691 | 18 s | 0,0257 |
+| Simple · corrección | Sonnet → Haiku | 5/5 | 44.150 | 47 s | 0,0384–0,0387 |
+| Simple · corrección | Sonnet → Codex Terra (1) | 2/5 | 87.360 | 35 s | 0,0614 |
+| Simple · corrección | Sonnet → Codex Terra (2) | 2/5 | 81.794 | 37 s | 0,0616 |
+| Media · caché LRU | Sonnet solo | 4/4 | 16.756 | 23 s | 0,0355 |
+| Media · caché LRU | Sonnet → Haiku | 4/4 | 45.036 | 42 s | 0,0414–0,0417 |
+| Compleja · refactor | Sonnet solo | 6/6 | 16.040 | 23 s | 0,0462 |
+| Compleja · refactor | Opus solo | 6/6 | 28.262 | 40 s | 0,1267 |
+| Compleja · refactor | Sonnet → Haiku | 6/6 | 63.373 | 53 s | 0,0470–0,0472 |
+
+Sonnet solo pasó las pruebas con el menor coste registrado entre las estrategias de la tabla en cada tarea. En la corrección simple, los dos intentos con Codex Terra consumieron en conjunto 0,1230 USD de referencia y ambos quedaron en 2/5. La muestra es exploratoria. Falta medir Sonnet → Opus en los tres niveles y Sonnet → Codex Terra en los niveles medio y complejo.
+
+<details>
+<summary>Ver tokens y coste por modelo</summary>
+
+| Tarea y estrategia | Modelo | Entrada | Salida | Caché leída | Caché escrita | USD |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| W04 · Sonnet solo | claude-sonnet-5-5 | 6 | 1.483 | 7.682 | 2.520 | 0,0257 |
+| W04 · Sonnet → Haiku | claude-sonnet-5-5 | 8 | 1.932 | 14.654 | 3.444 | 0,0346 |
+| W04 · Sonnet → Haiku | claude-haiku-5-5 | 6 | 5.579 | 11.353 | 7.174 | 0,0038–0,0041 |
+| W04 · Sonnet → Codex Terra (1) | claude-sonnet-5-5 | 8 | 1.699 | 8.968 | 4.017 | 0,0340 |
+| W04 · Sonnet → Codex Terra (1) | gpt-6.1-terra | 23.152 | 364 | 49.152 | 0 | 0,0274 |
+| W04 · Sonnet → Codex Terra (2) | claude-sonnet-5-5 | 8 | 1.746 | 10.234 | 2.717 | 0,0294 |
+| W04 · Sonnet → Codex Terra (2) | gpt-6.1-terra | 28.441 | 376 | 38.272 | 0 | 0,0322 |
+| W08 · Sonnet solo | claude-sonnet-5-5 | 8 | 2.117 | 11.339 | 3.292 | 0,0355 |
+| W08 · Sonnet → Haiku | claude-sonnet-5-5 | 8 | 2.029 | 15.284 | 3.993 | 0,0378 |
+| W08 · Sonnet → Haiku | claude-haiku-5-5 | 6 | 5.265 | 11.752 | 6.699 | 0,0036–0,0039 |
+| W06 · Sonnet solo | claude-sonnet-5-5 | 6 | 2.633 | 8.654 | 4.747 | 0,0462 |
+| W06 · Opus solo | claude-opus-5-5 | 10 | 3.819 | 18.609 | 5.824 | 0,1267 |
+| W06 · Sonnet → Haiku | claude-sonnet-5-5 | 8 | 2.229 | 16.368 | 4.365 | 0,0414 |
+| W06 · Sonnet → Haiku | claude-haiku-5-5 | 8 | 8.145 | 21.807 | 10.443 | 0,0056–0,0058 |
+
+</details>
+
 ## Limitaciones
 
 Los contadores cubren la actividad observada en esta máquina. La cuota de una suscripción puede incluir otras máquinas. Los dólares estimados no miden esa cuota. La disponibilidad de modelos depende de la cuenta. Windows cuenta con validación local y la aceptación con una cuenta corporativa de Copilot sigue pendiente. [Resultados y reproducción de benchmarks](docs/operations/resultados-benchmarks.md).
