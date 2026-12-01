@@ -22,11 +22,18 @@ test('deduplicates replay, separates accounts and links delegated usage without 
 test('native use display does not inject its output or trigger a context-count request',async context=>{
   const root=await mkdtemp(join(tmpdir(),'vpr-use-command-'));process.env.VPR_USAGE_HOME=root;context.after(async()=>{delete process.env.VPR_USAGE_HOME;await rm(root,{recursive:true,force:true});});
   const hooks=new Map();register((name,...args)=>{hooks.set(name==='command.run'?name+':'+args[0].command:name,args.at(-1));return {catch(){}};});const shown=[];
-  const api={plugin:{root:'.'},process:{run:async(argv,options)=>{const action=argv.at(-1),input=JSON.parse(options.stdin);if(action==='record'){const u=input.usage;await recordUsage({...input,inputTokens:u.input_tokens,outputTokens:u.output_tokens,cacheReadTokens:u.cache_read_input_tokens,cacheWriteTokens:u.cache_creation_input_tokens,complete:true});return {exitCode:0,stdout:'{}'};}return {exitCode:0,stdout:JSON.stringify({text:formatUsage(await readUsage(input))})};}},session:{id:async()=> 'session',usage:async(...args)=>{assert.deepEqual(args,[]);return {context:{window:100000,tokens:1200},rateLimits:[{kind:'five_hour',percentUsed:20}],cost:{usd:.1}};}},ui:{log:text=>shown.push(text)}};
+  const api={plugin:{root:'.'},process:{run:async(argv,options)=>{const action=argv.at(-1),input=JSON.parse(options.stdin);if(action==='record-batch'){for(const row of input){const u=row.usage;await recordUsage({...row,inputTokens:u.input_tokens,outputTokens:u.output_tokens,cacheReadTokens:u.cache_read_input_tokens,cacheWriteTokens:u.cache_creation_input_tokens,complete:true});}return {exitCode:0,stdout:'{}'};}return {exitCode:0,stdout:JSON.stringify({text:formatUsage(await readUsage(input))})};}},session:{id:async()=> 'session',usage:async(...args)=>{assert.deepEqual(args,[]);return {context:{window:100000,tokens:1200},rateLimits:[{kind:'five_hour',percentUsed:20}],cost:{usd:.1}};}},ui:{log:text=>shown.push(text)}};
+  const spool=new Map();
+  api.store={keys:async()=>[...spool.keys()],get:k=>spool.get(k),set:(k,v)=>spool.set(k,v),delete:k=>spool.delete(k)};
+  api.env={get:async()=>undefined};
   api.session.model=async()=> 'claude-haiku-5-5';
   const result=await hooks.get('command.run:vpr-use')(api,{args:''});assert.equal(result.text,undefined);assert.deepEqual(result.context,[]);assert.ok(shown.join('').includes('80% restante'));assert.ok(shown.join('').includes('Modelo actual: claude-haiku-5-5'));
   const step=hooks.get('turn.step')(api,{turnId:'turn1',index:0},async function*(){return {answer:'PRIVATE CODE',usage:{model:'claude-haiku-5-5',input_tokens:1,output_tokens:2,cache_read_input_tokens:3,cache_creation_input_tokens:4}};});
-  for await(const _ of step){}const report=await readUsage({sessionId:'session'});assert.equal(report.recordCount,1);assert.equal(report.groups[0].outputTokens,2);
+  for await(const _ of step){}
+  assert.equal(spool.size,1);
+  await hooks.get('session.end')(api,{},()=>{});
+  assert.equal(spool.size,0);
+  const report=await readUsage({sessionId:'session'});assert.equal(report.recordCount,1);assert.equal(report.groups[0].outputTokens,2);
 });
 
 test('native workflow preview uses the executable inside the copied plugin without inference',async()=>{

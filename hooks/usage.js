@@ -4,6 +4,18 @@ async function bridge(run,root,action,input){
   const result=await run(['node',root+'/hooks/scripts/usage-bridge.mjs',action],{stdin:JSON.stringify(input),timeoutMs:5000});
   if(result.exitCode!==0)throw Error('Local usage collector unavailable');return JSON.parse(result.stdout);
 }
+const BATCH_SIZE=8;
+async function flushUsage(host){
+  const keys=(await host.keys()).filter(key=>key.startsWith('usage:'));
+  for(let offset=0;offset<keys.length;offset+=BATCH_SIZE){
+    const batch=keys.slice(offset,offset+BATCH_SIZE);
+    const rows=(await Promise.all(batch.map(key=>host.get(key)))).filter(Boolean);
+    if(rows.length)await host.record(rows);
+    // A failed or interrupted batch remains durable. Ledger IDs deduplicate replay.
+    for(const key of batch)await host.remove(key);
+  }
+}
+
 async function runWorkflow(run,spawn,root,cwd,sessionId,argument){
   const preview=/^--preview(?:\s|$)/u.test(argument);
   let file=preview?argument.replace(/^--preview\s*/u,''):argument;
@@ -25,9 +37,10 @@ export function register(on){
   on('http.fetch',async($,e,next)=>guard.request({ui:{log:text=>$.ui.log(text)},session:{authorize:()=>$.session.authorize()},http:{fetch:(url,init)=>$.http.fetch(url,init)}},e,next)).catch(($,e,next)=>next(e));
   on('settings.read',async($,e,next)=>guard.settings(e,next,{readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),model:()=>$.session.model(),percent:()=>$.env.get('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'),log:text=>$.ui.log(text)}));
   let account=null;
+  let pending=0;
   on('session.start',async($,e,next)=>{
     try{await guard.initialize({readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),policy:()=>$.settings.read({source:'policy'}),auth:()=>$.session.authorize(),base:()=>$.env.get('ANTHROPIC_BASE_URL'),bedrock:()=>$.env.get('CLAUDE_CODE_USE_BEDROCK'),vertex:()=>$.env.get('CLAUDE_CODE_USE_VERTEX'),log:text=>$.ui.log(text)});}catch{}
-    try{account=(await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'identify',{})).accountKey;}catch{}
+    if(await $.env.get('VPR_CAPTURE_DISABLED')!=='1')try{await flushUsage({keys:()=>$.store.keys(),get:key=>$.store.get(key),remove:key=>$.store.delete(key),record:rows=>bridge((argv,opts)=>$.process.run(argv,opts),$.plugin.root,'record-batch',rows)});account=(await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'identify',{})).accountKey;}catch{}
     await $.command.register({name:'vpr-use',description:'Consumo por sesión, cuenta, proveedor y modelo; sin inferencia',argumentHint:'[all|account]',immediate:true});
     await $.command.register({name:'vpr-run',description:'Ejecuta una tarea JSON con proveedores autorizados y registra su consumo',argumentHint:'[--preview] <tarea.json>',immediate:true});
     return next(e);
@@ -36,17 +49,34 @@ export function register(on){
     const started=Date.now();
     const messages=guard.needsHistory(e.model)?await $.session.messages({as:'api',...(e.agentId?{agentId:e.agentId}:{})}):null;
     const result=yield* guard.step(e,next,messages);
-    if(result?.usage){const u=result.usage;try{await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'record',{provider:'claude',sessionId:await $.session.id(),accountKey:account,id:e.turnId+':'+e.index+':'+(e.agentId??'main'),model:u.model,agent:e.agentId??'main',role:e.agentId?'subagent':'main',wallMs:Math.max(0,Date.now()-started),usage:u});}catch{$.ui.log('VPR: no se pudo guardar la medición local.');}}
+    if(result?.usage && await $.env.get('VPR_CAPTURE_DISABLED')!=='1'){
+      try{
+        const u=result.usage;
+        const sessionId=await $.session.id();
+        const agent=e.agentId??'main';
+        const id=e.turnId+':'+e.index+':'+agent;
+        const usage={input_tokens:u.input_tokens,output_tokens:u.output_tokens,cache_read_input_tokens:u.cache_read_input_tokens,cache_creation_input_tokens:u.cache_creation_input_tokens};
+        await $.store.set('usage:'+sessionId+':'+id,{provider:'claude',sessionId,accountKey:account,id,model:u.model,agent,role:e.agentId?'subagent':'main',wallMs:Math.max(0,Date.now()-started),usage});
+        if(++pending>=BATCH_SIZE){
+          pending=0;
+          await flushUsage({keys:()=>$.store.keys(),get:key=>$.store.get(key),remove:key=>$.store.delete(key),record:rows=>bridge((argv,opts)=>$.process.run(argv,opts),$.plugin.root,'record-batch',rows)});
+        }
+      }catch{$.ui.log('VPR: no se pudo guardar la medición local.');}
+    }
     return result;
   }).catch(async function*($,e,next){return yield* guard.fallback(e,next);});
+  on('session.end',async($,e,next)=>{
+    if(await $.env.get('VPR_CAPTURE_DISABLED')!=='1')try{await flushUsage({keys:()=>$.store.keys(),get:key=>$.store.get(key),remove:key=>$.store.delete(key),record:rows=>bridge((argv,opts)=>$.process.run(argv,opts),$.plugin.root,'record-batch',rows)});}catch{$.ui.log('VPR: lote pendiente para la próxima sesión.');}
+    return next(e);
+  });
   on('session.measure',async($,e,next)=>{
-    if(account)try{await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'observe',{provider:'claude',accountKey:account,context:e.context,windows:e.rateLimits});}catch{}
+    if(account && await $.env.get('VPR_CAPTURE_DISABLED')!=='1')try{await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'observe',{provider:'claude',accountKey:account,context:e.context,windows:e.rateLimits});}catch{}
     return next(e);
   });
   on('command.run',{command:'vpr-use'},async($,e)=>{
     const live=await $.session.usage();
     const parts=e.args.trim().split(/\s+/u),scope=parts.includes('all')?'machine':parts.includes('account')?'account':'session';
-    let report;try{report=await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'report',{scope,sessionId:await $.session.id(),account,detail:parts.includes('detail')});}catch{report={text:'VPR: registro local no disponible; consumo desconocido.'};}
+    let report={text:'VPR: captura local desactivada.'};if(await $.env.get('VPR_CAPTURE_DISABLED')!=='1')try{await flushUsage({keys:()=>$.store.keys(),get:key=>$.store.get(key),remove:key=>$.store.delete(key),record:rows=>bridge((argv,opts)=>$.process.run(argv,opts),$.plugin.root,'record-batch',rows)});report=await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'report',{scope,sessionId:await $.session.id(),account,detail:parts.includes('detail')});}catch{report={text:'VPR: registro local no disponible; consumo desconocido.'};}
     const limits=live.rateLimits.map(w=>w.kind+': '+Math.max(0,100-w.percentUsed)+'% restante'+(w.resetsAt?' · reinicia '+w.resetsAt:'')).join('\n')||'Cuota de cuenta: no disponible';
     const text=report.text+'\nModelo actual: '+await $.session.model()+'\nContexto actual: '+(live.context.tokens??'N/D')+' / '+live.context.window+' tokens\n'+limits+'\nCosto estimado del host Claude: '+(live.cost?.usd??'N/D')+' USD. No se suma otra vez al desglose.';
     // ui.log is display-only in the native contract. Command text would enter
