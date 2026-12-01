@@ -1,7 +1,7 @@
 {
   "name": "vertical-pair-router",
   "displayName": "Vertical Pair Router",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "MIT",
   "description": "Local-first engineering workflows with policy, evidence, limits, and recovery",
   "author": {

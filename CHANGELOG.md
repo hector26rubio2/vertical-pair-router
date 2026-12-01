@@ -2,7 +2,7 @@
 
 Notable changes to Vertical Pair Router are documented here.
 
-## 0.2.0 (sin publicar)
+## 0.2.0 (2026-12-01)
 
 - La protección de Haiku queda desactivada por defecto en la sesión principal y los subagentes. Al activarla, `warn` avisa y permite continuar. Solo `block` puede detener una petición.
 - El perfil admite modelos, umbrales y versión del contador. Los ajustes de compactación respetan los valores existentes y se anuncian en la sesión.

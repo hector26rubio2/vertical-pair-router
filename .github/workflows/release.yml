@@ -41,5 +41,6 @@ jobs:
           VPR_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cd .tmp/release
+          cp "vertical-pair-router-${VPR_RELEASE_TAG#v}.tgz" vertical-pair-router.tgz
           sha256sum *.tgz SBOM.json > SHA256SUMS
-          gh release create "$VPR_RELEASE_TAG" *.tgz SBOM.json SHA256SUMS --verify-tag --title "$VPR_RELEASE_TAG" --generate-notes
+          gh release create "$VPR_RELEASE_TAG" *.tgz SBOM.json SHA256SUMS --verify-tag --latest --title "$VPR_RELEASE_TAG" --generate-notes

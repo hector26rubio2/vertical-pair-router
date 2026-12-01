@@ -13,20 +13,20 @@ VPR organiza el trabajo de ingeniería en historias, tareas y ejecuciones. El CL
 
 ## Instalación
 
-Se requiere Node.js >=24.15 y <27. Para probar **los cambios de 0.2.0** desde este repositorio, usa pnpm 11 y Claude Code con soporte para módulos de hooks.
+Se requiere Node.js >=24.15 y <27. Este comando instala la última versión estable publicada en GitHub. Si ya tienes VPR, vuelve a ejecutarlo para actualizar el CLI y registrar el plugin.
+
+```sh
+npm install --global https://github.com/hector26rubio2/vertical-pair-router/releases/latest/download/vertical-pair-router.tgz
+vpr plugin install
+vpr plugin doctor
+```
+
+Reinicia Claude Code después de instalar o actualizar. Para probar desde el repositorio, usa pnpm 11:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
 claude --plugin-dir .
-```
-
-La distribución anterior, **0.1.1**, conserva el comportamiento antiguo del guard. Para instalar esa versión:
-
-```sh
-npm install --global https://github.com/hector26rubio2/vertical-pair-router/releases/download/v0.1.1/vertical-pair-router-0.1.1.tgz
-vpr plugin install
-vpr plugin doctor
 ```
 
 Desde el código fuente usa `pnpm vpr` donde los ejemplos indican `vpr`. Para preparar la distribución local ejecuta `pnpm package:local`. [Instalación y portabilidad](docs/operations/portability.md).
