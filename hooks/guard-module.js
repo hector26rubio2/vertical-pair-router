@@ -12,16 +12,37 @@ export function createContextGuard(){
   })();
   const contexts=new Map();
   const request=async(api,e,next)=>ready?guardHttp(api,e,next,[...contexts.values()],options):next(e);
-  const settings=async(e,next)=>{
+  const adjusted=new Set();
+  let started=false, announced=false;
+  const announce=(log)=>{
+    if(started && !announced && adjusted.size){
+      log('VPR: ajustes de compactación para esta sesión: '+[...adjusted].join(', '));
+      announced=true;
+    }
+  };
+  const settings=async(e,next,host)=>{
     const result=await next(e);
-    if(!options.enabled||e.source||next.origin.plugin!=='engine'||e.layers.some(layer=>layer.source==='policy'&&Object.keys(layer.settings??{}).length))return result;
-    const settings=result.value??result;if(!settings||typeof settings!=='object')return result;
-    const current=settings.modelSettings?.['claude-haiku-5-5']??{};
-    const value={...settings,modelSettings:{...settings.modelSettings,'claude-haiku-5-5':{...current,autoCompactWindow:100000}},env:{...settings.env,CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:String(Math.min(Number(settings.env?.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE)||90,90))}};
-    return result.value?{value}:value;
+    if(e.source||next.origin.plugin!=='engine'||e.layers.some(layer=>layer.source==='policy'&&Object.keys(layer.settings??{}).length))return result;
+    await configure(host);
+    if(!options.enabled)return result;
+    const current=result.value??result;
+    const value={...current};
+    const model='claude-haiku-5-5';
+    if(current.modelSettings?.[model]?.autoCompactWindow===undefined){
+      value.modelSettings={...current.modelSettings,[model]:{...current.modelSettings?.[model],autoCompactWindow:100000}};
+      adjusted.add(model+'.autoCompactWindow=100000');
+    }
+    if(current.env?.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE===undefined && await host.percent()===undefined){
+      value.env={...current.env,CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:'90'};
+      adjusted.add('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=90');
+    }
+    announce(host.log);
+    return result.value?{...result,value}:value;
   };
   const initialize=async(host)=>{
     await configure(host);
+    started=true;
+    announce(host.log);
     if (!options.enabled) return;
     try {
       const policy=await host.policy();
@@ -49,7 +70,7 @@ export function createContextGuard(){
 export function register(on){
   const guard=createContextGuard();
   on('http.fetch',async($,e,next)=>guard.request({ui:{log:text=>$.ui.log(text)},session:{authorize:()=>$.session.authorize()},http:{fetch:(url,init)=>$.http.fetch(url,init)}},e,next)).catch(($,e,next)=>next(e));
-  on('settings.read',async($,e,next)=>guard.settings(e,next));
+  on('settings.read',async($,e,next)=>guard.settings(e,next,{readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),percent:()=>$.env.get('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'),log:text=>$.ui.log(text)}));
   on('session.start',async($,e,next)=>{try{await guard.initialize({readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),policy:()=>$.settings.read({source:'policy'}),auth:()=>$.session.authorize(),base:()=>$.env.get('ANTHROPIC_BASE_URL'),bedrock:()=>$.env.get('CLAUDE_CODE_USE_BEDROCK'),vertex:()=>$.env.get('CLAUDE_CODE_USE_VERTEX'),log:text=>$.ui.log(text)});}catch{}return next(e);});
   on('turn.step',async function*($,e,next){const messages=guard.needsHistory(e.model)?await $.session.messages({as:'api',...(e.agentId?{agentId:e.agentId}:{})}):null;return yield* guard.step(e,next,messages);}).catch(async function*($,e,next){return yield* guard.fallback(e,next);});
 }
