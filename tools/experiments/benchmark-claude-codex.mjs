@@ -2,10 +2,10 @@ import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { workflowTasks, workflowAcceptance } from "./lib/workflow-benchmark-tasks.mjs";
-import { runMeasuredClaude } from "./lib/run-measured-claude.mjs";
-import { officialCostBreakdown } from "./lib/official-cost-breakdown.mjs";
-import { codexReferenceCost } from "./lib/codex-reference-cost.mjs";
+import { workflowTasks, workflowAcceptance } from "../lib/workflow-benchmark-tasks.mjs";
+import { runMeasuredClaude } from "../lib/run-measured-claude.mjs";
+import { officialCostBreakdown } from "../lib/official-cost-breakdown.mjs";
+import { codexReferenceCost } from "../lib/codex-reference-cost.mjs";
 import { resolveExecutable } from "@vpr/runtime";
 import { runCli } from "@vpr/cli";
 if (!process.argv.includes("--approve-provider"))

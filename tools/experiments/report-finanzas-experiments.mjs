@@ -1,8 +1,8 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { verifyFinanzasAnalysis } from "./lib/finanzas-analysis-acceptance.mjs";
-import { minimumBenchmarkStandard } from "./lib/minimum-benchmark-standard.mjs";
+import { verifyFinanzasAnalysis } from "../lib/finanzas-analysis-acceptance.mjs";
+import { minimumBenchmarkStandard } from "../lib/minimum-benchmark-standard.mjs";
 const flag = (name) =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;
 const snapshot = resolve(flag("--snapshot"));
@@ -108,7 +108,7 @@ await writeFile(path, JSON.stringify(report, null, 2));
 const sources = base.sources.filter(
   (source) => !source.includes("finanzas-live") && !nativeSources.includes(source),
 );
-const args = ["tools/report-routing-matrix.mjs", "--report", sources[0]];
+const args = ["tools/experiments/report-routing-matrix.mjs", "--report", sources[0]];
 for (const source of sources.slice(1))
   args.push(source.endsWith("summary.json") ? "--inventory" : "--additional", source);
 args.push("--additional", path, "--output", output);

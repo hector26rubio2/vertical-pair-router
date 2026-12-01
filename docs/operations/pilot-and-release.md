@@ -28,11 +28,11 @@ informes no llaman a modelos. Ejecútalos secuencialmente para no introducir
 competencia entre experimentos; conserva los controles de caché y orden.
 
 ```sh
-node tools/benchmark-routing-matrix.mjs --approve-provider
-node tools/benchmark-routing-matrix.mjs --approve-provider --suite workflows --arms haiku-solo,opus-haiku,opus-solo
-node tools/benchmark-routing-matrix.mjs --approve-provider --suite workflows --arms opus-haiku --planning-control --resume <directorio-del-ensayo>
-node tools/benchmark-orchestrated-project.mjs --approve-provider --baseline-model claude-opus-5-5 --coordinator-model claude-opus-5-5 --executor-model claude-haiku-5-5
-node tools/benchmark-real-refactor.mjs --approve-provider
+node tools/experiments/benchmark-routing-matrix.mjs --approve-provider
+node tools/experiments/benchmark-routing-matrix.mjs --approve-provider --suite workflows --arms haiku-solo,opus-haiku,opus-solo
+node tools/experiments/benchmark-routing-matrix.mjs --approve-provider --suite workflows --arms opus-haiku --planning-control --resume <directorio-del-ensayo>
+node tools/experiments/benchmark-orchestrated-project.mjs --approve-provider --baseline-model claude-opus-5-5 --coordinator-model claude-opus-5-5 --executor-model claude-haiku-5-5
+node tools/experiments/benchmark-real-refactor.mjs --approve-provider
 ```
 
 El control `--planning-control` mide deliberadamente el sobrecosto de planificar
@@ -42,7 +42,7 @@ pruebas y verifica compilación, límites de edición y separación de módulos.
 No integra ninguno de los cambios experimentales en el dashboard de trabajo.
 
 ```sh
-node tools/report-routing-matrix.mjs --report <matriz.json> --additional <flujos.json> --inventory <resumen-inventario.json> --output .vpr/benchmarks/informe-local --case-library .vpr/benchmarks/workflow-cases.json
+node tools/experiments/report-routing-matrix.mjs --report <matriz.json> --additional <flujos.json> --inventory <resumen-inventario.json> --output .vpr/benchmarks/informe-local --case-library .vpr/benchmarks/workflow-cases.json
 ```
 
 `--additional` y `--inventory` se pueden repetir. El informe muestra cada tarea,
@@ -68,7 +68,7 @@ actual. Con menos de tres casos comparables por alternativa se aplican reglas,
 sin afirmar un ahorro empírico. Los pasos de planificación y revisión comparten
 el planificador; no se abren tres agentes por defecto.
 
-Claude→Codex se ensayó con `tools/benchmark-claude-codex.mjs` mediante un puente
+Claude→Codex se ensayó con `tools/experiments/benchmark-claude-codex.mjs` mediante un puente
 MCP local, sesión ChatGPT nativa y permisos acotados. El transporte y los
 contadores funcionaron, pero Codex respondió sólo lectura y no implementó.
 El owner autorizó retomar la prueba el 17 de noviembre. El nuevo intento con

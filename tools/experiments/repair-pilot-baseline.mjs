@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve, join, dirname } from "node:path";
 import { spawn } from "node:child_process";
-import { runMeasuredClaude } from "./lib/run-measured-claude.mjs";
+import { runMeasuredClaude } from "../lib/run-measured-claude.mjs";
 import { resolveExecutable } from "@vpr/runtime";
 
 const at = process.argv.indexOf("--report");

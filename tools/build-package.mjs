@@ -21,6 +21,14 @@ await build({
 for (const directory of [".claude-plugin", "hooks", "skills"]) {
   await cp(resolve(directory), join(output, "plugin", directory), { recursive: true });
 }
+// Both READMEs travel independently when Claude caches the plugin.
+for (const directory of [output, join(output, "plugin")]) {
+  const guides = join(directory, "docs", "operations");
+  await mkdir(guides, { recursive: true });
+  for (const name of ["integraciones-locales.md", "proteccion-haiku.md", "resultados-benchmarks.md", "pilot-and-release.md", "portability.md"]) {
+    await cp(resolve("docs", "operations", name), join(guides, name));
+  }
+}
 for (const file of ["README.md", "THIRD-PARTY-NOTICES.md", "CHANGELOG.md"])
   await cp(resolve(file), join(output, file));
 await cp(resolve("LICENSE"), join(output, "LICENSE"));
@@ -96,6 +104,7 @@ await writeFile(
         "bin",
         "plugin",
         "data",
+        "docs/operations",
         "examples",
         ".claude-plugin",
         "README.md",

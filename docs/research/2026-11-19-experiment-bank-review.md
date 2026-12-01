@@ -55,7 +55,7 @@ las renumerará. No se corrigen en silencio durante la extracción de funciones.
    diferentes por compartir una etiqueta «medio».
 
 2. **No falta todo productor de evidencia.**
-   `tools/report-routing-matrix.mjs` ya exporta `WorkflowCase[]` con
+   `tools/experiments/report-routing-matrix.mjs` ya exporta `WorkflowCase[]` con
    `--case-library`; el CLI los consume. Esto matiza la premisa del ADR-0009:
    falta un productor/store canónico, tipado y auditable, no toda conexión.
    El cierre previo de calidad deja 9 casos evaluados y sólo 1 positivo; no
@@ -92,13 +92,13 @@ las renumerará. No se corrigen en silencio durante la extracción de funciones.
 
 6. **El traspaso no es verificable.**
    `packages/core/src/workflow-routing.ts:154` devuelve nombres de campos.
-   `tools/benchmark-finanzas-recipes.mjs:61` recorta el traspaso a los últimos
+   `tools/experiments/benchmark-finanzas-recipes.mjs:61` recorta el traspaso a los últimos
    16.000 caracteres. Puede perder contratos o invariantes; no hay hash ni
    validación del artefacto entregado. El fallo 7/9 de F02 está observado;
    atribuirlo al plan es una hipótesis que requiere el factorial de A1.
 
 7. **Faltan controles experimentales.**
-   `tools/benchmark-finanzas-recipes.mjs:58,69,93` ejecuta diseño, ejecución y
+   `tools/experiments/benchmark-finanzas-recipes.mjs:58,69,93` ejecuta diseño, ejecución y
    revisión de nuevo. Los límites existen (`measured-recipes.mjs:40`) y los
    fallos se conservan, pero faltan planes compartidos inmutables, orden con
    semilla y estratos de caché. Cambiar de proveedor también cambia herramientas

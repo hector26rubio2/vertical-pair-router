@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve, dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { workflowTasks, workflowAcceptance } from "./lib/workflow-benchmark-tasks.mjs";
+import { workflowTasks, workflowAcceptance } from "../lib/workflow-benchmark-tasks.mjs";
 const flag = (name) => process.argv[process.argv.indexOf(name) + 1];
 if (
   !process.argv.includes("--amend-acceptance") ||

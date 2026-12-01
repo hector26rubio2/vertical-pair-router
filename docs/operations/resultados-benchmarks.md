@@ -100,15 +100,15 @@ con Sonnet solo frente a Sonnet que delega en un único Haiku:
 ```sh
 pnpm build
 pnpm package:local
-node tools/benchmark-orchestrated-project.mjs --approve-provider
-node tools/report-orchestrated-project.mjs --report .tmp/delegation-pilot-<id>/report.json
+node tools/experiments/benchmark-orchestrated-project.mjs --approve-provider
+node tools/experiments/report-orchestrated-project.mjs --report .tmp/delegation-pilot-<id>/report.json
 ```
 
 Los roles se pueden intercambiar o configurar con IDs completos. Por ejemplo,
 para añadir Haiku como orquestador y Sonnet como ejecutor al mismo piloto:
 
 ```sh
-node tools/benchmark-orchestrated-project.mjs --approve-provider --resume .tmp/delegation-pilot-<id> --coordinator-model claude-haiku-5-5 --executor-model claude-sonnet-5-5
+node tools/experiments/benchmark-orchestrated-project.mjs --approve-provider --resume .tmp/delegation-pilot-<id> --coordinator-model claude-haiku-5-5 --executor-model claude-sonnet-5-5
 ```
 
 La reanudación conserva los brazos aceptados y rechaza sobrescribir intentos
@@ -132,7 +132,7 @@ checks por separado. No atribuye tokens exactos a archivos cuando el host no
 expone ese dato.
 
 Si las pruebas propias de la línea base fallan por la limpieza del SQLite,
-`node tools/repair-pilot-baseline.mjs --approve-provider --report <report.json>`
+`node tools/experiments/repair-pilot-baseline.mjs --approve-provider --report <report.json>`
 permite una corrección con el mismo Sonnet. Sus tokens y costos quedan añadidos
 al informe; volver a ejecutar el generador de resumen recalcula los totales.
 El antiguo `benchmark-project.mjs` es un control con el mismo modelo, sin

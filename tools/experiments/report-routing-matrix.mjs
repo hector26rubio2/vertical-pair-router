@@ -1,17 +1,17 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join, dirname } from "node:path";
 import { createHash } from "node:crypto";
-import { officialCostBreakdown } from "./lib/official-cost-breakdown.mjs";
-import { codexReferenceCost } from "./lib/codex-reference-cost.mjs";
-import { scenarioComparisonTable } from "./lib/scenario-comparison-table.mjs";
-import { benchmarkDashboard } from "./lib/benchmark-dashboard.mjs";
-import { contextEvidence, comparisonSelection } from "./lib/benchmark-analysis.mjs";
+import { officialCostBreakdown } from "../lib/official-cost-breakdown.mjs";
+import { codexReferenceCost } from "../lib/codex-reference-cost.mjs";
+import { scenarioComparisonTable } from "../lib/scenario-comparison-table.mjs";
+import { benchmarkDashboard } from "../lib/benchmark-dashboard.mjs";
+import { contextEvidence, comparisonSelection } from "../lib/benchmark-analysis.mjs";
 import {
   qualityEvidence,
   evaluationMethodology,
   taskVerdict,
   canonicalRecipe,
-} from "./lib/benchmark-verdict.mjs";
+} from "../lib/benchmark-verdict.mjs";
 const at = process.argv.indexOf("--report");
 if (at < 0 || !process.argv[at + 1]) throw new Error("--report <report.json> required");
 const path = resolve(process.argv[at + 1]);

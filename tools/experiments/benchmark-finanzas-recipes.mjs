@@ -10,8 +10,8 @@ import {
   measuredRecipePhase,
   mergeRecipeReceipts,
   reviewSchema,
-} from "./lib/measured-recipes.mjs";
-import { verifyFinanzasAnalysis } from "./lib/finanzas-analysis-acceptance.mjs";
+} from "../lib/measured-recipes.mjs";
+import { verifyFinanzasAnalysis } from "../lib/finanzas-analysis-acceptance.mjs";
 if (!process.argv.includes("--approve-provider"))
   throw Error("Explicit native model authorization required");
 const flag = (name) =>

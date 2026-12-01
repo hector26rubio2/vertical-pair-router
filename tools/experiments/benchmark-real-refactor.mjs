@@ -4,8 +4,8 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { resolveExecutable } from "@vpr/runtime";
 import { runCli } from "@vpr/cli";
-import { runMeasuredClaude } from "./lib/run-measured-claude.mjs";
-import { officialCostBreakdown } from "./lib/official-cost-breakdown.mjs";
+import { runMeasuredClaude } from "../lib/run-measured-claude.mjs";
+import { officialCostBreakdown } from "../lib/official-cost-breakdown.mjs";
 if (!process.argv.includes("--approve-provider")) throw Error("Native provider approval required");
 const flag = (name) =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;

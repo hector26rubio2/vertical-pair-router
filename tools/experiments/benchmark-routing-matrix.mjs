@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import { mkdir, writeFile, readFile, readdir } from "node:fs/promises";
 import { resolve, join, relative } from "node:path";
 import { createHash } from "node:crypto";
-import { benchmarkTasks, acceptanceSource } from "./lib/benchmark-tasks.mjs";
-import { workflowTasks, workflowAcceptance } from "./lib/workflow-benchmark-tasks.mjs";
-import { runMeasuredClaude } from "./lib/run-measured-claude.mjs";
-import { officialCostBreakdown } from "./lib/official-cost-breakdown.mjs";
+import { benchmarkTasks, acceptanceSource } from "../lib/benchmark-tasks.mjs";
+import { workflowTasks, workflowAcceptance } from "../lib/workflow-benchmark-tasks.mjs";
+import { runMeasuredClaude } from "../lib/run-measured-claude.mjs";
+import { officialCostBreakdown } from "../lib/official-cost-breakdown.mjs";
 import { resolveExecutable } from "@vpr/runtime";
 import { runCli } from "@vpr/cli";
 

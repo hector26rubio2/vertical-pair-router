@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
-import { officialCostBreakdown } from './lib/official-cost-breakdown.mjs';
+import { officialCostBreakdown } from '../lib/official-cost-breakdown.mjs';
 
 const at = process.argv.indexOf('--report');
 if (at < 0 || !process.argv[at + 1]) throw new Error('--report required');

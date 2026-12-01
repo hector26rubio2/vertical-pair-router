@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createHash } from "node:crypto";
-import { runMeasuredClaude } from "./lib/run-measured-claude.mjs";
-import { officialCostBreakdown } from "./lib/official-cost-breakdown.mjs";
-import { codexReferenceCost } from "./lib/codex-reference-cost.mjs";
+import { runMeasuredClaude } from "../lib/run-measured-claude.mjs";
+import { officialCostBreakdown } from "../lib/official-cost-breakdown.mjs";
+import { codexReferenceCost } from "../lib/codex-reference-cost.mjs";
 import { resolveExecutable } from "@vpr/runtime";
 import { runCli } from "@vpr/cli";
 if (!process.argv.includes("--approve-provider"))

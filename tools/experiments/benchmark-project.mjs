@@ -17,7 +17,7 @@ import { detectSubscriptionPlan } from "@vpr/cli";
 // Deliberately opt-in: coding runs use the user's native Claude subscription.
 if (!process.argv.includes("--approve-provider"))
   throw new Error("--approve-provider required: real model executions consume account usage");
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const executable = await resolveExecutable("claude");
 if (!executable) throw new Error("Claude Code unavailable");
 const resumeAt = process.argv.indexOf("--resume");

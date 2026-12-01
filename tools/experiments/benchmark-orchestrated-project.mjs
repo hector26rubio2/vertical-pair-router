@@ -7,8 +7,8 @@ import { resolveExecutable } from "@vpr/runtime";
 import { BacklogService, createStoryDraftFromGrill } from "@vpr/backlog";
 import { SqliteStorage } from "@vpr/storage-sqlite";
 import { createContextPack } from "@vpr/knowledge";
-import { runMeasuredClaude } from "./lib/run-measured-claude.mjs";
-import { officialCostBreakdown } from "./lib/official-cost-breakdown.mjs";
+import { runMeasuredClaude } from "../lib/run-measured-claude.mjs";
+import { officialCostBreakdown } from "../lib/official-cost-breakdown.mjs";
 
 if (!process.argv.includes("--approve-provider"))
   throw new Error("--approve-provider required: real native account usage");
