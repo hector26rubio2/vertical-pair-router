@@ -89,15 +89,21 @@ export function register(on) {
   let pending = 0;
   registerGuard(on, {
     async start(host) {
-      if ((await host.disabled()) !== "1")
+      // An account belongs to the current session even when recovery fails.
+      account = null;
+      if ((await host.disabled()) !== "1") {
+        try {
+          account = (await bridge(host.run, host.root, "identify", {})).accountKey ?? null;
+        } catch {}
         try {
           await flushUsage({
             ...host,
             record: (rows) => bridge(host.run, host.root, "record-batch", rows),
           });
-          account = (await bridge(host.run, host.root, "identify", {}))
-            .accountKey;
-        } catch {}
+        } catch {
+          host.log("VPR: mediciones pendientes para el próximo intento.");
+        }
+      }
       await host.command({
         name: "vpr-use",
         description:

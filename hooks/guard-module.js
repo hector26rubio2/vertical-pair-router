@@ -201,6 +201,7 @@ export function register(on, usage = {}) {
       run: (argv, opts) => $.process.run(argv, opts),
       root: $.plugin.root,
       command: (cmd) => $.command.register(cmd),
+      log: (text) => $.ui.log(text),
     });
     return next(event);
   });

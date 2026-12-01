@@ -35,3 +35,29 @@ test('usage batches recover on restart and disabled capture starts no processes'
   assert.equal(store.size,0);
   assert.equal(calls,before);
 });
+
+test('recovery and identification failures cannot mix accounts across session starts', async () => {
+  const hooks = new Map();
+  register((name, ...args) => {
+    hooks.set(name, args.at(-1));
+    return {catch() {}};
+  });
+  const store = new Map();
+  let account = 'first';
+  const host = {
+    plugin: {root: '.'}, env: {get() {}}, command: {register() {}}, ui: {log() {}},
+    session: {id: () => 'session'},
+    store: {keys: () => [...store.keys()], get: key => store.get(key), set: (key,row) => store.set(key,row)},
+    process: {run(argv) {
+      if (argv.at(-1) === 'identify' && account) return {exitCode: 0, stdout: JSON.stringify({accountKey: account})};
+      throw Error('collector unavailable');
+    }}
+  };
+  for (const [index, expected] of ['first', 'second', null].entries()) {
+    account = expected;
+    await hooks.get('session.start')(host, {}, () => {});
+    const next = async function*() { return {usage: {model: 'sonnet', input_tokens: 1}}; };
+    for await (const chunk of hooks.get('turn.step')(host, {turnId: 'turn', index}, next)) assert.fail(chunk);
+    assert.equal(store.get('usage:session:turn:' + index + ':main').accountKey, expected);
+  }
+});
