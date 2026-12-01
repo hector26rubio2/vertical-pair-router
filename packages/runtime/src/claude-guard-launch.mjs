@@ -51,7 +51,7 @@ export async function prepareGuardedClaude(executable,args,{cwd=process.cwd(),ov
   // Workers need the minimal guard, not a second copy of VPR's command/usage
   // hooks. Other owner plugins, permissions and managed settings are preserved.
   enabledPlugins['vpr-context-guard@inline']=true;
-  return {args:[...args,'--plugin-dir',plugin,'--settings',JSON.stringify({enabledPlugins})],env,policy:'provider-preflight-90k/native-window-100k',buildHash,plugin};
+  return {args:[...args,'--plugin-dir',plugin,'--settings',JSON.stringify({enabledPlugins})],env,policy:'provider-preflight-'+mode,buildHash,plugin};
   } catch(error) {
     if(mode==='block')throw error;
     console.error('VPR: guard de Haiku indisponible; se continúa en modo warn.');

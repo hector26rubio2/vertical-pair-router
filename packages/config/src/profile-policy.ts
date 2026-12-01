@@ -56,6 +56,16 @@ export function parseProjectProfile(value: unknown): ProjectProfileV1 {
     !isRecord(record.setup.integrations) ||
     !['husky', 'graphify', 'archify'].every(key => typeof (record.setup as { integrations: Record<string, unknown> }).integrations[key] === 'boolean')
   )) throw new TypeError('Invalid project setup');
+  if (record.haikuGuard !== undefined) {
+    const guard = record.haikuGuard;
+    if (!isRecord(guard) ||
+        (guard.enabled !== undefined && typeof guard.enabled !== "boolean") ||
+        (guard.mode !== undefined && !["warn","block"].includes(String(guard.mode))) ||
+        [guard.compactAt,guard.autoCompactWindow].some(n => n !== undefined && (!Number.isSafeInteger(n) || Number(n)<=0)) ||
+        (guard.anthropicVersion !== undefined && !/^\d{4}-\d{2}-\d{2}$/u.test(String(guard.anthropicVersion))) ||
+        (guard.models !== undefined && (!Array.isArray(guard.models) || !guard.models.every(m => typeof m === "string"))))
+      throw new TypeError("Invalid Haiku guard configuration");
+  }
   if (record.orchestration !== undefined) validateOrchestration(record.orchestration);
   if (record.subscriptions !== undefined && (!Array.isArray(record.subscriptions) || record.subscriptions.some(item =>
     !isRecord(item) || !['claude', 'codex', 'copilot'].includes(String(item.provider)) ||
@@ -68,6 +78,7 @@ export function parseProjectProfile(value: unknown): ProjectProfileV1 {
     packageManager: record.packageManager as ProjectProfileV1["packageManager"],
     checks: record.checks as ProjectProfileV1["checks"],
     glossaryPath: record.glossaryPath,
+    ...(record.haikuGuard === undefined ? {} : {haikuGuard: record.haikuGuard as NonNullable<ProjectProfileV1["haikuGuard"]>}),
     policy: parsePolicy(record.policy),
     ...(record.subscriptions === undefined ? {} : { subscriptions: record.subscriptions as NonNullable<ProjectProfileV1['subscriptions']> }),
     ...(record.orchestration === undefined ? {} : { orchestration: record.orchestration as unknown as NonNullable<ProjectProfileV1['orchestration']> }),

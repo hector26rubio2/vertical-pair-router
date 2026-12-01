@@ -11,6 +11,7 @@ export function createContextGuard(){
     options=guardOptions(profile??{},await host.override());
   })();
   const contexts=new Map();
+  const observed=new Set();
   const request=async(api,e,next)=>ready?guardHttp(api,e,next,[...contexts.values()],options):next(e);
   const adjusted=new Set();
   let started=false, announced=false;
@@ -27,14 +28,18 @@ export function createContextGuard(){
     if(!options.enabled)return result;
     const current=result.value??result;
     const value={...current};
-    const model='claude-haiku-5-5';
-    if(current.modelSettings?.[model]?.autoCompactWindow===undefined){
-      value.modelSettings={...current.modelSettings,[model]:{...current.modelSettings?.[model],autoCompactWindow:100000}};
-      adjusted.add(model+'.autoCompactWindow=100000');
+    let sessionModel;
+    try {sessionModel=await host.model();}catch{}
+    const models=new Set([...observed,...options.models,sessionModel,current.model,...Object.keys(current.modelSettings??{})].filter(isHaiku));
+    for(const model of models){
+      if(current.modelSettings?.[model]?.autoCompactWindow!==undefined)continue;
+      value.modelSettings={...value.modelSettings,[model]:{...current.modelSettings?.[model],autoCompactWindow:options.autoCompactWindow}};
+      adjusted.add(model+'.autoCompactWindow='+options.autoCompactWindow);
     }
     if(current.env?.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE===undefined && await host.percent()===undefined){
-      value.env={...current.env,CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:'90'};
-      adjusted.add('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=90');
+      const percent=String(Math.max(1,Math.floor(100*options.compactAt/options.autoCompactWindow)));
+      value.env={...current.env,CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:percent};
+      adjusted.add('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE='+percent);
     }
     announce(host.log);
     return result.value?{...result,value}:value;
@@ -54,6 +59,7 @@ export function createContextGuard(){
   };
   const step=async function*(e,next,messages){
     if(!options.enabled || !isHaiku(e.model))return yield* next(e);
+    observed.add(e.model);
     if(!ready || !Array.isArray(messages)) return yield* fallback(e,next);
     const key=e.agentId??'main';
     const context={...contexts.get(key),model:e.model,messages,active:true};contexts.set(key,context);
@@ -70,7 +76,7 @@ export function createContextGuard(){
 export function register(on){
   const guard=createContextGuard();
   on('http.fetch',async($,e,next)=>guard.request({ui:{log:text=>$.ui.log(text)},session:{authorize:()=>$.session.authorize()},http:{fetch:(url,init)=>$.http.fetch(url,init)}},e,next)).catch(($,e,next)=>next(e));
-  on('settings.read',async($,e,next)=>guard.settings(e,next,{readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),percent:()=>$.env.get('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'),log:text=>$.ui.log(text)}));
+  on('settings.read',async($,e,next)=>guard.settings(e,next,{readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),model:()=>$.session.model(),percent:()=>$.env.get('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'),log:text=>$.ui.log(text)}));
   on('session.start',async($,e,next)=>{try{await guard.initialize({readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),policy:()=>$.settings.read({source:'policy'}),auth:()=>$.session.authorize(),base:()=>$.env.get('ANTHROPIC_BASE_URL'),bedrock:()=>$.env.get('CLAUDE_CODE_USE_BEDROCK'),vertex:()=>$.env.get('CLAUDE_CODE_USE_VERTEX'),log:text=>$.ui.log(text)});}catch{}return next(e);});
   on('turn.step',async function*($,e,next){const messages=guard.needsHistory(e.model)?await $.session.messages({as:'api',...(e.agentId?{agentId:e.agentId}:{})}):null;return yield* guard.step(e,next,messages);}).catch(async function*($,e,next){return yield* guard.fallback(e,next);});
 }

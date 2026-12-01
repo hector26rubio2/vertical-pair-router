@@ -1,4 +1,4 @@
-import {isHaiku,HAIKU_COMPACT_AT} from './haiku-context.js';
+import {isHaiku,HAIKU_COMPACT_AT,ANTHROPIC_VERSION} from './haiku-context.js';
 
 // Cache placement and effort are controls, not prompt text. Preserve tool input
 // objects verbatim: recursively deleting arbitrary keys could undercount data.
@@ -69,13 +69,13 @@ export async function guardHttp(api,e,next,contexts=[],options={}) {
     const auth=await api.session.authorize();
     if (auth?.kind !== 'bearer') throw Error('autorización incompatible');
     const payload=resolveCountPayload(body,contexts);
-    const headers={'content-type':'application/json','anthropic-version':'2026-10-21'};
+    const headers={'content-type':'application/json','anthropic-version':options.anthropicVersion??ANTHROPIC_VERSION};
     for (const [key,value] of Object.entries(e.init?.headers??{})) if(key.toLowerCase()==='anthropic-beta') headers[key]=value;
     const counted=await api.http.fetch('https://api.anthropic.com/v1/messages/count_tokens',{method:'POST',auth:auth.handle,headers,body:JSON.stringify(payload)});
     if (!counted.ok) throw Error('count_tokens '+counted.status);
     const tokens=JSON.parse(counted.text).input_tokens;
     if (!Number.isSafeInteger(tokens)||tokens<0) throw Error('invalid count');
-    if (tokens>=HAIKU_COMPACT_AT) warning='VPR: next Haiku request reaches '+tokens+' estimated input tokens; compact before continuing.';
+    if (tokens>=(options.compactAt??HAIKU_COMPACT_AT)) warning='VPR: next Haiku request reaches '+tokens+' estimated input tokens; compact before continuing.';
   } catch {
     // Host errors can contain request data. Only report a fixed diagnostic.
     warning='VPR: no se pudo verificar el contexto de Haiku con count_tokens.';

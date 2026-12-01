@@ -53,3 +53,14 @@ test('a multi-round continuation replaces its suffix without duplicating or reor
     assert.equal(payload.messages.length,5);assert.deepEqual(payload.messages,[task,call('one'),result('one'),call('two'),result('two')]);
   }
 });
+
+test('custom version and threshold apply to the actual request model',async()=>{
+  const api={session:{authorize:async()=>({kind:'bearer'})},http:{fetch:async(url,init)=>{
+    assert.equal(init.headers['anthropic-version'],'2025-01-01');
+    assert.equal(JSON.parse(init.body).model,'haiku-custom');
+    return {ok:true,text:'{"input_tokens":42}'};
+  }}};
+  const event={url:'https://api.anthropic.com/v1/messages',init:{body:JSON.stringify({model:'haiku-custom',messages:[]})}};
+  const next=Object.assign(()=>assert.fail('over threshold'),{origin:{plugin:'engine'}});
+  assert.match((await guardHttp(api,event,next,[],{enabled:true,mode:'block',compactAt:42,anthropicVersion:'2025-01-01'})).deny,/42/);
+});

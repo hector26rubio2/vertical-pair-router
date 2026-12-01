@@ -20,6 +20,14 @@ export interface ProjectProfileV1 {
   readonly checks: Readonly<Record<string, CheckCommand>>;
   readonly glossaryPath: string;
   readonly policy: PolicyRules;
+  readonly haikuGuard?: {
+    enabled?: boolean;
+    mode?: "warn" | "block";
+    compactAt?: number;
+    autoCompactWindow?: number;
+    anthropicVersion?: string;
+    models?: readonly string[];
+  };
   readonly orchestration?: AgentRoutingPolicy;
   readonly subscriptions?: readonly {
     readonly provider: "claude" | "codex" | "copilot";
