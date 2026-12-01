@@ -1,1 +1,1 @@
-export function prepareGuardedClaude(executable:string,args:readonly string[]):Promise<{args:string[];env:NodeJS.ProcessEnv;policy:string;buildHash:string;plugin:string}>;
+export function prepareGuardedClaude(executable:string,args:readonly string[],options?:{cwd?:string;override?:string}):Promise<{args:string[];env:NodeJS.ProcessEnv;policy:string;buildHash:string|null;plugin:string|null}>;

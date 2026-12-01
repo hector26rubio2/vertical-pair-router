@@ -6,7 +6,19 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 const validated=new Map();
-export async function prepareGuardedClaude(executable,args){
+export async function prepareGuardedClaude(executable,args,{cwd=process.cwd(),override=process.env.VPR_HAIKU_GUARD}={}){
+  let profile;
+  try {profile=JSON.parse(await readFile(join(cwd,'.vpr','profile.json'),'utf8')).haikuGuard;} catch {}
+  const enabled=override ? ['1','true','warn','block'].includes(override) : profile?.enabled===true;
+  const mode=['warn','block'].includes(override)?override:profile?.mode==='block'?'block':'warn';
+  // VPR workers use their native subscription and account separately for usage.
+  const env={...process.env,CLAUDE_CODE_DISABLE_ADVISOR_TOOL:'1'};
+  for(const key of ['ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','OPENAI_API_KEY'])delete env[key];
+  const enabledPlugins={'vertical-pair-router@vpr-local':false,'vertical-pair-router@inline':false,'vertical-pair-router@skills-dir':false};
+  const plain={args:[...args,'--settings',JSON.stringify({enabledPlugins})],env,policy:'off',buildHash:null,plugin:null};
+  if(!enabled)return plain;
+  env.VPR_HAIKU_GUARD=mode;
+  try {
   let plugin=null;
   for(const candidate of [new URL('../hooks/lib/context-guard-plugin',import.meta.url),new URL('../plugin/hooks/lib/context-guard-plugin',import.meta.url),new URL('../../../hooks/lib/context-guard-plugin',import.meta.url)]){
     try{await readFile(new URL(candidate.href+'/hooks/guard-module.js'));plugin=await realpath(fileURLToPath(candidate));break;}catch{}
@@ -28,8 +40,6 @@ export async function prepareGuardedClaude(executable,args){
   }
   for(const file of files)if(!file.bytes.equals(await readFile(join(target,file.name))))throw Error('Cached native guard integrity mismatch');
   plugin=target;
-  const env={...process.env,CLAUDE_CODE_DISABLE_ADVISOR_TOOL:'1',CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:'90'};
-  for(const key of ['ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','OPENAI_API_KEY'])delete env[key];
   const key=executable+'|'+buildHash;
   if(!validated.has(key))validated.set(key,(async()=>{
     const response=await promisify(execFile)(executable,['plugin','validate',plugin,'--strict','--json'],{env,windowsHide:true,timeout:20000,maxBuffer:1048576});
@@ -40,6 +50,11 @@ export async function prepareGuardedClaude(executable,args){
   await validated.get(key);
   // Workers need the minimal guard, not a second copy of VPR's command/usage
   // hooks. Other owner plugins, permissions and managed settings are preserved.
-  const enabledPlugins={'vpr-context-guard@inline':true,'vertical-pair-router@vpr-local':false,'vertical-pair-router@inline':false,'vertical-pair-router@skills-dir':false};
+  enabledPlugins['vpr-context-guard@inline']=true;
   return {args:[...args,'--plugin-dir',plugin,'--settings',JSON.stringify({enabledPlugins,modelSettings:{'claude-haiku-5-5':{autoCompactWindow:100000}}})],env,policy:'provider-preflight-90k/native-window-100k',buildHash,plugin};
+  } catch(error) {
+    if(mode==='block')throw error;
+    console.error('VPR: guard de Haiku indisponible; se continúa en modo warn.');
+    return plain;
+  }
 }

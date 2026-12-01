@@ -7,7 +7,7 @@ export async function runMeasuredClaude({ executable, cwd, args, prompt, timeout
   const meter = new NativeSessionMeter();
   const start = performance.now();
   const elapsed = () => Math.round(performance.now() - start);
-  let launch;try{launch=await prepareGuardedClaude(executable,args);}catch{
+  let launch;try{launch=await prepareGuardedClaude(executable,args,{cwd,override:'block'});}catch{
     return {...meter.snapshot(elapsed()),exitCode:2,stopped:'context-guard-unverified',failure:'Native pre-request guard could not be validated; no agent process started',stderrBytes:0,stdoutBytes:0};
   }
   const child = spawn(executable, launch.args, { cwd, env:launch.env, shell: false, windowsHide: true,

@@ -18,7 +18,7 @@ test('preflight counts the pending payload before dispatch and blocks at 90K, on
       counted++;assert.ok(url.endsWith('/count_tokens'));assert.equal(request.auth,'opaque-native-handle');assert.equal(JSON.parse(request.body).messages[0].content,'pending message');
       return {ok,text:JSON.stringify({input_tokens:tokens})};
     }}};
-    const result=await guardHttp($,{url:'https://api.anthropic.com/v1/messages?beta=true',init:{body:JSON.stringify({model:'claude-haiku-5-5',messages:[{role:'user',content:'pending message'}]})}},next);
+    const result=await guardHttp($,{url:'https://api.anthropic.com/v1/messages?beta=true',init:{body:JSON.stringify({model:'claude-haiku-5-5',messages:[{role:'user',content:'pending message'}]})}},next,[],{enabled:true,mode:"block"});
     assert.equal(counted,1);assert.equal(sent,allowed?1:0);if(!allowed)assert.ok(result.deny);
   }
 });
@@ -27,7 +27,7 @@ test('other models pass unchanged and missing native subscription cannot authori
   let sent=0;const next=Object.assign(async()=>{sent++;return {};},{origin:{plugin:'engine'}});
   const event={url:'https://api.anthropic.com/v1/messages',init:{body:JSON.stringify({model:'sonnet',messages:[]})}};
   await guardHttp({},event,next);assert.equal(sent,1);
-  const blocked=await guardHttp({session:{authorize:async()=>null}},{...event,init:{body:JSON.stringify({model:'haiku',messages:[]})}},next);
+  const blocked=await guardHttp({session:{authorize:async()=>null}},{...event,init:{body:JSON.stringify({model:'haiku',messages:[]})}},next,[],{enabled:true,mode:"block"});
   assert.ok(blocked.deny);assert.equal(sent,1);
 });
 

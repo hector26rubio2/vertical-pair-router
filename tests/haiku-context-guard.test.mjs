@@ -14,28 +14,29 @@ test('only a verified next request permits Haiku; historical/estimated counts ca
   assert.equal(haikuContextDecision('claude-sonnet-5-5').action,'continue');
 });
 
-test('native hook blocks before dispatch for main and subagents, independently of meter capture',async()=>{
-  const handlers=new Map();register((name,...args)=>{handlers.set(name,args.at(-1));return {catch(handler){handlers.set(name+':catch',handler);}};});
-  for(const agentId of [undefined,'worker-1']){
-    let calls=0;
-    const e={model:'claude-haiku-5-5',turnId:'test',index:0,agentId};
-    const iterator=handlers.get('turn.step')({ui:{log(){}}},e,async function*(){calls++;});
-    const text=await iterator.next();assert.equal(text.value.kind,'text');
-    const stop=await iterator.next();assert.equal(stop.value.kind,'stop');
-    const result=await iterator.next();
-    assert.equal(calls,0);assert.equal(result.done,true);assert.equal(result.value.usage,null);
-    assert.equal(result.value.toolUses.length,0);
+for(const mode of ['off','warn','block']){
+  for(const scenario of ['valid','auth','base','policy','bedrock','vertex','429','500','network','threshold']){
+    test('Haiku '+mode+' / '+scenario+' applies to main and worker',async()=>{
+      const handlers=new Map(),logs=[];
+      register((name,handler)=>{handlers.set(name,handler);return {catch(){}};});
+      let counts=0;
+      const api={fs:{read:async()=>JSON.stringify({haikuGuard:{enabled:mode!=='off',mode}})},env:{get:async key=>({ANTHROPIC_BASE_URL:scenario==='base'?'https://other.example':undefined,CLAUDE_CODE_USE_BEDROCK:scenario==='bedrock'?'1':undefined,CLAUDE_CODE_USE_VERTEX:scenario==='vertex'?'1':undefined})[key]},
+        ui:{log:msg=>logs.push(msg)},settings:{read:async()=>scenario==='policy'?{managed:true}:{}},
+        session:{authorize:async()=>({kind:scenario==='auth'?'other':'bearer'}),messages:async()=>[]},
+        http:{fetch:async()=>{counts++;if(scenario==='network')throw Error();return {ok:!['429','500'].includes(scenario),status:Number(scenario),text:JSON.stringify({input_tokens:scenario==='threshold'?90000:10})};}}};
+      await handlers.get('session.start')(api,{},()=>{});
+      for(const agentId of [undefined,'worker']){
+        let sent=false;
+        const next=Object.assign(async()=>{sent=true;return {};},{origin:{plugin:'engine'}});
+        const event={url:'https://api.anthropic.com/v1/messages',init:{body:JSON.stringify({model:'haiku',messages:[]})}};
+        for await(const _ of handlers.get('turn.step')(api,{model:'haiku',agentId},async function*(){return await handlers.get('http.fetch')(api,event,next);})){}
+        assert.equal(sent,mode!=='block'||scenario==='valid');
+      }
+      assert.equal(counts,mode==='off'||['auth','base','policy','bedrock','vertex'].includes(scenario)?0:2);
+      assert.equal(logs.length>0,mode!=='off'&&scenario!=='valid');
+    });
   }
-});
-
-test('a failed native guard still blocks rather than dispatching the request',async()=>{
-  const handlers=new Map();register((name,...args)=>{handlers.set(name,args.at(-1));return {catch(handler){handlers.set(name+':catch',handler);}};});
-  let calls=0;const next=async function*(){calls++;};next.called=false;
-  const iterator=handlers.get('turn.step:catch')({}, {turnId:'broken',index:0,model:'haiku'},next);
-  for await(const chunk of iterator)assert.ok(['text','stop'].includes(chunk.kind));
-  assert.equal(calls,0);
-});
-
+}
 test('measured launcher refuses Haiku before starting any provider process',async()=>{
   const result=await runMeasuredClaude({executable:'this-executable-must-never-start',cwd:process.cwd(),args:['--model','haiku'],prompt:'no execution'});
   assert.equal(result.stopped,'context-guard-unverified');assert.equal(result.stdoutBytes,0);

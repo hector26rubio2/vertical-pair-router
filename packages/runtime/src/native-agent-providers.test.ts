@@ -114,11 +114,11 @@ const codexPrices = {
 };
 
 function withoutGuardArguments(args: string[]) {
-  const at = args.indexOf("--plugin-dir");
+  const at = args.indexOf("--settings");
   assert.ok(at > 0);
-  assert.equal(args[at + 2], "--settings");
-  assert.equal(at + 4, args.length);
-  const settings = JSON.parse(args[at + 3] as string) as Record<
+  assert.equal(args.includes("--plugin-dir"), false);
+  assert.equal(at + 2, args.length);
+  const settings = JSON.parse(args[at + 1] as string) as Record<
     string,
     unknown
   >;
@@ -194,12 +194,10 @@ test("claude read-only run reports answer, usage, arguments and scrubbed environ
   ]);
   assert.deepEqual(settings, {
     enabledPlugins: {
-      "vpr-context-guard@inline": true,
       "vertical-pair-router@vpr-local": false,
       "vertical-pair-router@inline": false,
       "vertical-pair-router@skills-dir": false,
     },
-    modelSettings: { "claude-haiku-5-5": { autoCompactWindow: 100000 } },
   });
   assert.equal(realpathSync.native(call.cwd), realpathSync.native(input.cwd));
   assert.equal(
@@ -209,7 +207,7 @@ test("claude read-only run reports answer, usage, arguments and scrubbed environ
   assert.equal(call.env.ANTHROPIC_API_KEY, null);
   assert.equal(call.env.VPR_CAPTURE_DISABLED, "1");
   assert.equal(call.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL, "1");
-  assert.equal(call.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, "90");
+  assert.equal(call.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, null);
   const records = await readdir(join(fake.usageHome, "usage", "records"));
   assert.equal(records.length, 1);
 });
@@ -312,6 +310,9 @@ test("claude process that never reports a result fails", async (context) => {
 });
 
 test("claude guard validation failure stops before running the model", async (context) => {
+  const previous = process.env.VPR_HAIKU_GUARD;
+  process.env.VPR_HAIKU_GUARD = "block";
+  context.after(() => { if(previous === undefined) delete process.env.VPR_HAIKU_GUARD; else process.env.VPR_HAIKU_GUARD=previous; });
   const fake = await installFakeCli("claude", context);
   await fake.setScenario({
     lines: [claudeResult()],

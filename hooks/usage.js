@@ -22,11 +22,11 @@ async function runWorkflow(run,spawn,root,cwd,sessionId,argument){
 }
 export function register(on){
   const guard=createContextGuard();
-  on('http.fetch',async($,e,next)=>guard.request({session:{authorize:()=>$.session.authorize()},http:{fetch:(url,init)=>$.http.fetch(url,init)}},e,next)).catch(()=>({deny:'VPR: context guard failed; request blocked'}));
+  on('http.fetch',async($,e,next)=>guard.request({ui:{log:text=>$.ui.log(text)},session:{authorize:()=>$.session.authorize()},http:{fetch:(url,init)=>$.http.fetch(url,init)}},e,next)).catch(($,e,next)=>next(e));
   on('settings.read',async($,e,next)=>guard.settings(e,next));
   let account=null;
   on('session.start',async($,e,next)=>{
-    try{guard.initialize(await $.settings.read({source:'policy'}),await $.session.authorize(),await $.env.get('ANTHROPIC_BASE_URL'));}catch{}
+    try{await guard.initialize({readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),policy:()=>$.settings.read({source:'policy'}),auth:()=>$.session.authorize(),base:()=>$.env.get('ANTHROPIC_BASE_URL'),bedrock:()=>$.env.get('CLAUDE_CODE_USE_BEDROCK'),vertex:()=>$.env.get('CLAUDE_CODE_USE_VERTEX'),log:text=>$.ui.log(text)});}catch{}
     try{account=(await bridge((argv,options)=>$.process.run(argv,options),$.plugin.root,'identify',{})).accountKey;}catch{}
     await $.command.register({name:'vpr-use',description:'Consumo por sesión, cuenta, proveedor y modelo; sin inferencia',argumentHint:'[all|account]',immediate:true});
     await $.command.register({name:'vpr-run',description:'Ejecuta una tarea JSON con proveedores autorizados y registra su consumo',argumentHint:'[--preview] <tarea.json>',immediate:true});

@@ -16,3 +16,9 @@ export function haikuContextDecision(model, measurement) {
   if (measurement.tokens >= HAIKU_COMPACT_AT) return { action: 'compact', reason: 'compaction-required-before-request' };
   return { action: 'continue', reason: 'base-tier-measured' };
 }
+
+export function guardOptions(profile = {}, override) {
+  const enabled = override == null || override === '' ? profile?.enabled === true : ['1','true','warn','block'].includes(override);
+  const mode = ['warn','block'].includes(override) ? override : profile.mode === 'block' ? 'block' : 'warn';
+  return {enabled,mode};
+}

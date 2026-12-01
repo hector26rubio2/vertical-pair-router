@@ -59,30 +59,30 @@ export function resolveCountPayload(body,contexts=[]){
   return payload;
 }
 
-export async function guardHttp(api,e,next,contexts=[]){
-  if(next.origin.plugin!=='engine'||!/^https:\/\/api\.anthropic\.com\/v1\/messages(?:\?|$)/u.test(e.url))return next(e);
-  let body;try{body=JSON.parse(e.init?.body);}catch{return {deny:'VPR: request body could not be counted; no message sent'};}
-  if(!isHaiku(body.model))return next(e);
-  let payload;try{payload=resolveCountPayload(body,contexts);}catch{return {deny:'VPR: complete thread context unavailable or ambiguous; no message sent'};}
-  const auth=await api.session.authorize();
-  if(!auth||auth.kind!=='bearer')return {deny:'VPR: native subscription authorization unavailable for context preflight'};
-  const headers={'content-type':'application/json','anthropic-version':'2026-10-21'};
-  for(const [key,value] of Object.entries(e.init?.headers??{}))if(key.toLowerCase()==='anthropic-beta')headers[key]=value;
-  const counted=await api.http.fetch('https://api.anthropic.com/v1/messages/count_tokens',{method:'POST',auth:auth.handle,headers,body:JSON.stringify(payload)});
-  let tokens;try{tokens=JSON.parse(counted.text).input_tokens;}catch{}
-  if(!counted.ok||!Number.isSafeInteger(tokens)||tokens<0){
-    let field='unknown',reason='unsupported-input';try{
-      const error=JSON.parse(counted.text).error?.message??'';field=error.match(/^[a-z][a-z0-9_.\[\]-]{0,100}(?=:)/iu)?.[0]??'unknown';
-      if(/empty/iu.test(error))reason='empty-block';
-      else if(/extra inputs/iu.test(error))reason='unsupported-field';
-      else if(/Input tag/iu.test(error))reason='unsupported-block-type';
-    }catch{}
-    const first=body.messages?.[0]?.content?.[0];
-    const shape=first&&typeof first==='object'?String(first.type??'unknown').replace(/[^a-z_0-9]/giu,'').slice(0,40)+':'+Object.keys(first).filter(key=>/^[a-z_]{1,40}$/iu.test(key)).join(',')+':textLength='+String(typeof first.text==='string'?first.text.length:'N/A'):'scalar';
-    return {deny:'VPR: provider could not count next Haiku request (status '+counted.status+', field '+field+', reason '+reason+', shape '+shape+'); no message sent'};
+export async function guardHttp(api,e,next,contexts=[],options={}) {
+  if (!options.enabled || next.origin.plugin !== 'engine' || !/^https:\/\/api\.anthropic\.com\/v1\/messages(?:\?|$)/u.test(e.url)) return next(e);
+  let body;
+  try { body=JSON.parse(e.init?.body); } catch { return next(e); }
+  if (!isHaiku(body?.model)) return next(e);
+  let warning;
+  try {
+    const auth=await api.session.authorize();
+    if (auth?.kind !== 'bearer') throw Error('autorización incompatible');
+    const payload=resolveCountPayload(body,contexts);
+    const headers={'content-type':'application/json','anthropic-version':'2026-10-21'};
+    for (const [key,value] of Object.entries(e.init?.headers??{})) if(key.toLowerCase()==='anthropic-beta') headers[key]=value;
+    const counted=await api.http.fetch('https://api.anthropic.com/v1/messages/count_tokens',{method:'POST',auth:auth.handle,headers,body:JSON.stringify(payload)});
+    if (!counted.ok) throw Error('count_tokens '+counted.status);
+    const tokens=JSON.parse(counted.text).input_tokens;
+    if (!Number.isSafeInteger(tokens)||tokens<0) throw Error('invalid count');
+    if (tokens>=HAIKU_COMPACT_AT) warning='VPR: next Haiku request reaches '+tokens+' estimated input tokens; compact before continuing.';
+  } catch {
+    // Host errors can contain request data. Only report a fixed diagnostic.
+    warning='VPR: no se pudo verificar el contexto de Haiku con count_tokens.';
   }
-  // Provider counts are estimates. Keep 10K below the expensive tier rather
-  // than treating the 100K price boundary as a dispatch target.
-  if(tokens>=HAIKU_COMPACT_AT)return {deny:'VPR: next Haiku request reaches '+tokens+' estimated input tokens; compact or checkpoint before continuing. No message sent.'};
+  if (warning) {
+    api.ui?.log(warning);
+    if(options.mode==='block') return {deny:warning};
+  }
   return next(e);
 }

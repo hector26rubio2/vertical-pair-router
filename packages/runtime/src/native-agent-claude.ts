@@ -105,6 +105,7 @@ async function guardedLaunch(
     const guarded = await prepareGuardedClaude(
       context.executable,
       claudeArguments(context),
+      { cwd: context.cwd },
     );
     return {
       args: guarded.args,

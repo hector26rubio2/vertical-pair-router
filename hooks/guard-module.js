@@ -1,44 +1,55 @@
-import {isHaiku,HAIKU_GUARD_REASON} from './haiku-context.js';
+import {isHaiku,HAIKU_GUARD_REASON,guardOptions} from './haiku-context.js';
 import {guardHttp} from './haiku-http-guard.js';
 
 export function createContextGuard(){
   let ready=false;
+  let options=guardOptions();
+  let loaded;
+  const configure=(host)=>loaded??=(async()=>{
+    let profile;
+    try {profile=JSON.parse(await host.readProfile()).haikuGuard;} catch {}
+    options=guardOptions(profile??{},await host.override());
+  })();
   const contexts=new Map();
-  const request=async(api,e,next)=>guardHttp(api,e,next,[...contexts.values()]);
+  const request=async(api,e,next)=>ready?guardHttp(api,e,next,[...contexts.values()],options):next(e);
   const settings=async(e,next)=>{
     const result=await next(e);
-    if(e.source||next.origin.plugin!=='engine'||e.layers.some(layer=>layer.source==='policy'&&Object.keys(layer.settings??{}).length))return result;
+    if(!options.enabled||e.source||next.origin.plugin!=='engine'||e.layers.some(layer=>layer.source==='policy'&&Object.keys(layer.settings??{}).length))return result;
     const settings=result.value??result;if(!settings||typeof settings!=='object')return result;
     const current=settings.modelSettings?.['claude-haiku-5-5']??{};
     const value={...settings,modelSettings:{...settings.modelSettings,'claude-haiku-5-5':{...current,autoCompactWindow:100000}},env:{...settings.env,CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:String(Math.min(Number(settings.env?.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE)||90,90))}};
     return result.value?{value}:value;
   };
-  const initialize=(policy,auth,base)=>{
-    ready=auth?.kind==='bearer'&&policy&&Object.keys(policy).length===0&&(!base||/^https:\/\/api\.anthropic\.com\/?$/u.test(base));
+  const initialize=async(host)=>{
+    await configure(host);
+    if (!options.enabled) return;
+    try {
+      const policy=await host.policy();
+      const auth=await host.auth();
+      const base=await host.base();
+      ready=auth?.kind==='bearer' && policy && !Object.keys(policy).length && (!base || /^https:\/\/api\.anthropic\.com\/?$/u.test(base)) && !(await host.bedrock()==='1' || await host.vertex()==='1');
+    } catch {ready=false;}
+    if(!ready) host.log('VPR: no se puede verificar el contexto de Haiku en esta cuenta.');
   };
   const step=async function*(e,next,messages){
-    if(isHaiku(e.model)&&!ready){
-      yield {kind:'text',index:0,text:HAIKU_GUARD_REASON};yield {kind:'stop',stopReason:'end_turn',usage:null};
-      return {turnId:e.turnId,index:e.index,answer:HAIKU_GUARD_REASON,toolUses:[],stopReason:'end_turn',usage:null};
-    }
-    if(!isHaiku(e.model))return yield* next(e);
-    if(!Array.isArray(messages))throw Error('Own loop history unavailable');
+    if(!options.enabled || !isHaiku(e.model))return yield* next(e);
+    if(!ready || !Array.isArray(messages)) return yield* fallback(e,next);
     const key=e.agentId??'main';
     const context={...contexts.get(key),model:e.model,messages,active:true};contexts.set(key,context);
     try{return yield* next(e);}finally{context.active=false;context.messages=[];}
   };
   const fallback=async function*(e,next){
-    if(next.called)return yield* next(e);
+    if(next.called || !options.enabled || options.mode!=='block' || !isHaiku(e.model))return yield* next(e);
     yield {kind:'text',index:0,text:HAIKU_GUARD_REASON};yield {kind:'stop',stopReason:'end_turn',usage:null};
     return {turnId:e.turnId,index:e.index,answer:HAIKU_GUARD_REASON,toolUses:[],stopReason:'end_turn',usage:null};
   };
-  return {request,settings,initialize,step,fallback,needsHistory:model=>isHaiku(model)&&ready};
+  return {request,settings,configure,initialize,step,fallback,needsHistory:model=>isHaiku(model)&&ready};
 }
 
 export function register(on){
   const guard=createContextGuard();
-  on('http.fetch',async($,e,next)=>guard.request({session:{authorize:()=>$.session.authorize()},http:{fetch:(url,init)=>$.http.fetch(url,init)}},e,next)).catch(()=>({deny:'VPR: context guard failed; request blocked'}));
+  on('http.fetch',async($,e,next)=>guard.request({ui:{log:text=>$.ui.log(text)},session:{authorize:()=>$.session.authorize()},http:{fetch:(url,init)=>$.http.fetch(url,init)}},e,next)).catch(($,e,next)=>next(e));
   on('settings.read',async($,e,next)=>guard.settings(e,next));
-  on('session.start',async($,e,next)=>{try{guard.initialize(await $.settings.read({source:'policy'}),await $.session.authorize(),await $.env.get('ANTHROPIC_BASE_URL'));}catch{}return next(e);});
+  on('session.start',async($,e,next)=>{try{await guard.initialize({readProfile:()=>$.fs.read('.vpr/profile.json'),override:()=>$.env.get('VPR_HAIKU_GUARD'),policy:()=>$.settings.read({source:'policy'}),auth:()=>$.session.authorize(),base:()=>$.env.get('ANTHROPIC_BASE_URL'),bedrock:()=>$.env.get('CLAUDE_CODE_USE_BEDROCK'),vertex:()=>$.env.get('CLAUDE_CODE_USE_VERTEX'),log:text=>$.ui.log(text)});}catch{}return next(e);});
   on('turn.step',async function*($,e,next){const messages=guard.needsHistory(e.model)?await $.session.messages({as:'api',...(e.agentId?{agentId:e.agentId}:{})}):null;return yield* guard.step(e,next,messages);}).catch(async function*($,e,next){return yield* guard.fallback(e,next);});
 }
