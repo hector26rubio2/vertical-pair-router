@@ -2,6 +2,12 @@
 
 Notable changes to Vertical Pair Router are documented here.
 
+## 0.2.0 (sin publicar)
+
+- La protección de Haiku queda desactivada por defecto en la sesión principal y los subagentes. Al activarla, `warn` avisa y permite continuar. Solo `block` puede detener una petición.
+- El perfil admite modelos, umbrales y versión del contador. Los ajustes de compactación respetan los valores existentes y se anuncian en la sesión.
+- Las mediciones locales se escriben por lotes con recuperación tras una interrupción. `VPR_CAPTURE_DISABLED=1` evita lanzar el recolector.
+
 ## 0.1.1
 
 - Include the README inside the independently copied plugin directory. Native
