@@ -9,7 +9,7 @@ VPR organiza el trabajo de ingeniería en historias, tareas y ejecuciones. El CL
 - Backlog persistente, planificación por fases, revisión y dashboard local.
 - Ejecución con los CLI nativos autorizados en el proyecto. Los checks los ejecuta el controlador.
 - Comandos de Claude para consultar consumo y ejecutar una tarea JSON.
-- Integraciones opcionales con Husky, Graphify y Archify. [Guía de integraciones](docs/operations/integraciones-locales.md).
+- Integraciones opcionales con Husky, Graphify y Archify. [Guía de integraciones](docs/operations/local-workflow.md#graphify-y-archify).
 
 ## Instalación
 
@@ -43,7 +43,7 @@ Revisa el perfil propuesto y añade `--apply` a `init` para guardarlo y aprovisi
 
 ## Configuración
 
-El proyecto se configura en `.vpr/profile.json`. Por defecto Haiku y sus subagentes pasan sin recuento remoto, bloqueo ni ajuste de compactación. [Opciones y ejemplos del guard](docs/operations/proteccion-haiku.md).
+El proyecto se configura en `.vpr/profile.json`. Por defecto Haiku y sus subagentes pasan sin recuento remoto, bloqueo ni ajuste de compactación. [Opciones y ejemplos del guard](docs/operations/local-workflow.md#protección-opcional-de-haiku).
 
 | Hook | Efecto en la sesión | Cómo desactivarlo |
 | --- | --- | --- |

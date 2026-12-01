@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdir, cp, writeFile, readFile } from "node:fs/promises";
+import { mkdir, cp, writeFile, readFile, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { runtimeSbom } from "./runtime-sbom.mjs";
 await import("./copy-runtime-assets.mjs");
@@ -25,7 +25,10 @@ for (const directory of [".claude-plugin", "hooks", "skills"]) {
 for (const directory of [output, join(output, "plugin")]) {
   const guides = join(directory, "docs", "operations");
   await mkdir(guides, { recursive: true });
-  for (const name of ["integraciones-locales.md", "proteccion-haiku.md", "resultados-benchmarks.md", "pilot-and-release.md", "portability.md"]) {
+  for (const obsolete of ["integraciones-locales.md", "proteccion-haiku.md"]) {
+    await rm(join(guides, obsolete), { force: true });
+  }
+  for (const name of ["local-workflow.md", "resultados-benchmarks.md", "pilot-and-release.md", "portability.md"]) {
     await cp(resolve("docs", "operations", name), join(guides, name));
   }
 }
