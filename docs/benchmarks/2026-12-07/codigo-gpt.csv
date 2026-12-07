@@ -1,0 +1,10 @@
+task,model,passed,total,ownTests,accepted,tokens,input,cached,output,wallMs,state
+W04,gpt-6.2-astra,5,5,True,True,18129,17567,0,562,18078,checked
+W04,gpt-6.2-sol,5,5,True,True,18252,17618,0,634,17907,checked
+W04,gpt-6.1-terra,5,5,True,True,16656,16138,15104,518,14625,checked
+W06,gpt-6.2-astra,6,6,True,True,19688,17935,0,1753,41172,checked
+W06,gpt-6.2-sol,6,6,True,True,19919,17988,17280,1931,43562,checked
+W06,gpt-6.1-terra,6,6,True,True,17770,16504,7168,1266,30219,checked
+W08,gpt-6.2-astra,4,4,True,True,18589,17612,0,977,25141,checked
+W08,gpt-6.2-sol,4,4,True,True,18775,17663,0,1112,28485,checked
+W08,gpt-6.1-terra,4,4,True,True,17094,16181,15104,913,22766,checked

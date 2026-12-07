@@ -1,0 +1,120 @@
+taskId,level,execution,status,totalTokens,usdMin,usdMax,artifactChecksPassed,artifactChecksTotal,semanticReview
+T01,simple,Sonnet solo,incomplete,0,,,2,7,not-measured
+T01,simple,Haiku solo,accepted,16877,0.00199962,0.00199962,7,7,not-measured
+T02,medio,Haiku solo,accepted,14351,0.00216941,0.00216941,8,8,not-measured
+T03,complejo acotado,Opus solo,accepted,19179,0.11844760000000001,0.11844760000000001,12,12,not-measured
+T03,complejo acotado,Opus → Haiku,accepted,46735,0.11266112,0.11300312,12,12,not-measured
+T03,complejo acotado,Haiku solo,accepted,21368,0.0044985699999999995,0.0044985699999999995,12,12,not-measured
+W01,medio,Haiku solo,accepted,30628,0.00516761,0.00516761,5,5,not-measured
+W02,medio,Haiku solo,accepted,23629,0.00260037,0.00260037,4,4,not-measured
+W03,simple,Haiku solo,accepted,18253,0.00197423,0.00197423,3,3,not-measured
+W04,simple,Haiku solo,accepted,27309,0.003429550000000001,0.003429550000000001,5,5,not-measured
+W05,medio,Haiku solo,accepted,22416,0.00294353,0.00294353,5,5,not-measured
+W06,complejo acotado,Opus → Haiku,accepted,59594,0.13236641,0.13260281,6,6,not-measured
+W06,complejo acotado,Haiku solo,accepted,39065,0.00569651,0.00569651,6,6,not-measured
+W06,complejo acotado,Opus solo,accepted,28262,0.1267338,0.1267338,6,6,not-measured
+W07,medio,Haiku solo,accepted,35021,0.006010689999999999,0.006010689999999999,3,3,not-measured
+W08,medio,Haiku solo,accepted,33964,0.00428801,0.00428801,4,4,not-measured
+W01,medio,Opus → Haiku,accepted,43832,0.10080821999999999,0.10100637,5,5,not-measured
+W02,medio,Opus → Haiku,accepted,48181,0.10072373999999999,0.10091003999999999,4,4,not-measured
+W03,simple,Opus → Haiku,accepted,41946,0.07840194999999998,0.07851062499999999,3,3,not-measured
+W04,simple,Opus → Haiku,accepted,41909,0.09021131,0.09035081,5,5,not-measured
+W05,medio,Opus → Haiku,accepted,36939,0.07158505,0.07179655,5,5,not-measured
+W07,medio,Opus → Haiku,accepted,42431,0.09230309999999999,0.09244252499999998,3,3,not-measured
+W08,medio,Opus → Haiku,accepted,56077,0.121147495,0.12141772,4,4,not-measured
+W01,medio,Sonnet solo,accepted,12549,0.036531,0.036531,5,5,not-measured
+W01,medio,Sonnet → Haiku,accepted,64853,0.065957025,0.066158025,5,5,not-measured
+W02,medio,Sonnet → Haiku,accepted,42201,0.03833104,0.03855619,4,4,not-measured
+W02,medio,Sonnet solo,accepted,12783,0.030118200000000005,0.030118200000000005,4,4,not-measured
+W03,simple,Sonnet solo,accepted,11543,0.0235517,0.0235517,3,3,not-measured
+W03,simple,Sonnet → Haiku,accepted,35996,0.027751645000000002,0.027854245000000003,3,3,not-measured
+W04,simple,Sonnet → Haiku,accepted,44150,0.03837777999999999,0.03871752999999999,5,5,not-measured
+W04,simple,Sonnet solo,accepted,11691,0.0256902,0.0256902,5,5,not-measured
+W05,medio,Sonnet solo,accepted,13833,0.0372936,0.0372936,5,5,not-measured
+W05,medio,Sonnet → Haiku,accepted,44607,0.03245892,0.032685645,5,5,not-measured
+W06,complejo acotado,Sonnet → Haiku,accepted,63373,0.046999545000000004,0.047232420000000004,6,6,not-measured
+W06,complejo acotado,Sonnet solo,accepted,16040,0.0461954,0.0461954,6,6,not-measured
+W07,medio,Sonnet solo,accepted,13722,0.0350172,0.0350172,3,3,not-measured
+W07,medio,Sonnet → Haiku,accepted,55375,0.044516679999999996,0.044631355,3,3,not-measured
+W08,medio,Sonnet → Haiku,accepted,45036,0.041394395,0.04168224500000001,4,4,not-measured
+W08,medio,Sonnet solo,accepted,16756,0.0354879,0.0354879,4,4,not-measured
+P02,complejo acotado,Haiku solo,accepted,156799,0.01463778,0.01463778,1,1,not-measured
+P02,complejo acotado,Opus solo,accepted,102357,0.4989146,0.4989146,1,1,not-measured
+P02,complejo acotado,Opus → Haiku,accepted,152964,0.28889815999999996,0.289170035,1,1,not-measured
+P02,complejo acotado,Sonnet solo,accepted,72588,0.20585989999999998,0.20585989999999998,1,1,not-measured
+P02,complejo acotado,Sonnet → Haiku,accepted,230379,0.1285454,0.128847875,1,1,not-measured
+P02,complejo acotado,Haiku solo · repetición 2,accepted,208032,0.01592162,0.01592162,1,1,not-measured
+P02,complejo acotado,Haiku solo · repetición 3,accepted,166334,0.0163291,0.0163291,1,1,not-measured
+W04,simple,Haiku → Codex Terra,incomplete,72001,0.03391894,0.03391894,2,5,not-measured
+W06,complejo acotado,Opus → Codex Terra,incomplete,79465,0.1059388,0.1059388,5,6,not-measured
+W04,simple,Haiku → Codex Terra · intento 2,incomplete,56990,0.021937810000000002,0.021937810000000002,2,5,not-measured
+W04,simple,Sonnet → Codex GPT-6.1-terra,incomplete,87360,0.061400399999999994,0.061400399999999994,2,5,not-measured
+W04,simple,Sonnet → Codex GPT-6.1-terra · intento 2,incomplete,81794,0.061602000000000004,0.061602000000000004,2,5,not-measured
+R01,medio,Sonnet → Codex GPT-6-luna,accepted,20586,0.0134287,0.0134287,4,4,not-measured
+R01,medio,Sonnet → Codex GPT-6.1-terra,accepted,20314,0.0238895,0.0238895,4,4,not-measured
+R01,medio,Sonnet → Codex GPT-6.1-sol,accepted,20359,0.0367945,0.0367945,4,4,not-measured
+F01,complejo · análisis full stack,Haiku solo,accepted,525707,0.08115787,0.08115787,8,8,changes-requested
+F01,complejo · análisis full stack,Sonnet → Haiku,incomplete,345289,,,1,8,incomplete
+F01,complejo · análisis full stack,Opus → Haiku,incomplete,389279,,,1,8,incomplete
+F01,complejo · análisis full stack,Sonnet solo,accepted,313807,0.7304524000000001,0.7304524000000001,8,8,reviewed-draft
+F01,complejo · análisis full stack,Opus solo,accepted,368786,1.3882836000000003,1.3882836000000003,8,8,changes-requested
+F01,complejo · análisis full stack,Sonnet → Codex GPT-6-luna,incomplete,103273,0.09921970000000001,0.09921970000000001,1,8,incomplete
+F01,complejo · análisis full stack,Sonnet → Codex GPT-6.1-terra,accepted,116878,0.2268589,0.2268589,8,8,reviewed-draft
+F01,complejo · análisis full stack,Sonnet → Codex GPT-6.1-sol,accepted,131194,0.4048075,0.4048075,8,8,reviewed-draft
+F01,complejo · análisis full stack,Opus → Codex GPT-6-luna,incomplete,95761,,,1,8,incomplete
+F01,complejo · análisis full stack,Opus → Codex GPT-6.1-terra,incomplete,97179,,,1,8,incomplete
+F01,complejo · análisis full stack,Opus → Codex GPT-6.1-sol,incomplete,184451,,,1,8,incomplete
+F01,complejo · análisis full stack,Opus → Codex GPT-6.1-terra · intento 2,incomplete,134538,,,1,8,incomplete
+F01,complejo · análisis full stack,Opus → Codex GPT-6-luna · intento 2,incomplete,176948,0.48658,0.48658,6,8,incomplete
+F01,complejo · análisis full stack,Opus → Codex GPT-6.1-terra · intento 3,accepted,165682,0.4868376,0.4868376,8,8,reviewed-draft
+F01,complejo · análisis full stack,Opus → Codex GPT-6.1-sol · intento 2,accepted,246770,0.81824,0.81824,8,8,reviewed-draft
+F01,complejo · análisis full stack,Sonnet → Codex GPT-6-luna · intento 2,incomplete,159314,0.21725909999999998,0.21725909999999998,6,8,changes-requested
+F01B,complejo · análisis full stack,Haiku + revisión común Sonnet,accepted,642538,0.40544526000000003,0.40544526000000003,8,8,passed
+F01B,complejo · análisis full stack,Sonnet + revisión común Sonnet,incomplete,525502,0.9547831,0.9547831,7,8,changes-requested
+F01B,complejo · análisis full stack,Opus + revisión común Sonnet,incomplete,275665,,,,8,changes-requested
+F01B,complejo · análisis full stack,Haiku + revisión común Sonnet · intento 2,incomplete,7773,,,,8,changes-requested
+F01B,complejo · análisis full stack,Sonnet + revisión común Sonnet · intento 2,incomplete,418825,0.7728457999999999,0.7728457999999999,8,8,changes-requested
+F01B,complejo · análisis full stack,Opus + revisión común Sonnet · intento 2,accepted,638654,1.7563237,1.7563237,8,8,passed
+F01B,complejo · análisis full stack,Sonnet → Haiku + revisión común Sonnet,incomplete,167252,0.31543261000000006,0.31543261000000006,,8,changes-requested
+F01B,complejo · análisis full stack,Opus → Haiku + revisión común Sonnet,incomplete,259404,,,,8,changes-requested
+F01B,complejo · análisis full stack,Opus → Sonnet → Haiku + revisión común Sonnet,incomplete,0,,,,8,changes-requested
+F01B,complejo · análisis full stack,haiku-solo-reviewed-attempt-2 · intento 2,incomplete,7704,,,,8,changes-requested
+F01B,complejo · análisis full stack,Sonnet → Haiku + revisión común Sonnet · intento 2,incomplete,143327,0.29403801000000007,0.29403801000000007,,8,changes-requested
+F01B,complejo · análisis full stack,Opus → Haiku + revisión común Sonnet · intento 2,incomplete,263256,,,,8,changes-requested
+F01B,complejo · análisis full stack,Opus → Sonnet → Haiku + revisión común Sonnet · intento 2,incomplete,263471,0.8295312100000001,0.8295312100000001,,8,changes-requested
+F01B,complejo · análisis full stack,Haiku + revisión común Sonnet · intento 3,incomplete,7750,,,,8,changes-requested
+F01B,complejo · análisis full stack,Haiku + revisión común Sonnet · intento 4,incomplete,7727,,,,8,changes-requested
+F01B,complejo · análisis full stack,Haiku + revisión común Sonnet · intento 5,incomplete,513295,0.283131085,0.496314,8,8,changes-requested
+F01B,complejo · análisis full stack,Sonnet → Haiku + revisión común Sonnet · intento 6,accepted,766383,0.61391275,0.7990428,8,8,passed
+F01B,complejo · análisis full stack,Opus → Haiku + revisión común Sonnet · intento 6,incomplete,711187,0.95814383,1.1547629000000001,7,8,changes-requested
+F01B,complejo · análisis full stack,Opus → Sonnet → Haiku + revisión común Sonnet · intento 6,accepted,902944,1.18698065,1.4000249999999999,8,8,passed
+F02,medio-alto · flujo asíncrono financiero,Haiku + revisión común Sonnet,incomplete,586705,0.12061915999999999,0.12061915999999999,8,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Sonnet + revisión común Sonnet,incomplete,254704,0.3213497,0.3213497,7,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Haiku + revisión común Sonnet · intento 2,incomplete,0,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Sonnet + revisión común Sonnet · intento 2,incomplete,0,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus + revisión común Sonnet,incomplete,0,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Sonnet → Haiku + revisión común Sonnet,incomplete,0,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus → Haiku + revisión común Sonnet,incomplete,0,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus → Sonnet → Haiku + revisión común Sonnet,incomplete,0,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,haiku-solo-reviewed-attempt-2 · intento 2,incomplete,7359,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,sonnet-solo-reviewed-attempt-2 · intento 2,incomplete,192601,0.28945660000000006,0.28945660000000006,6,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus + revisión común Sonnet · intento 2,incomplete,798500,1.2636165000000001,1.2636165000000001,0,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Sonnet → Haiku + revisión común Sonnet · intento 2,incomplete,595721,0.24542280000000002,0.49701525,0,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus → Haiku + revisión común Sonnet · intento 2,incomplete,668768,0.6366118850000001,0.8553081000000001,8,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus → Sonnet → Haiku + revisión común Sonnet · intento 2,incomplete,669477,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Haiku + revisión común Sonnet · intento 6,incomplete,293512,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Sonnet + revisión común Sonnet · intento 6,accepted,414310,0.6145441,0.6145441,9,9,passed
+F02,medio-alto · flujo asíncrono financiero,Opus + revisión común Sonnet · intento 6,incomplete,917774,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Sonnet → Haiku + revisión común Sonnet · intento 6,incomplete,977350,0.46981336000000007,0.8437949,7,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus → Haiku + revisión común Sonnet · intento 6,incomplete,1019026,0.8227645650000001,1.0741019,7,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus → Sonnet → Haiku + revisión común Sonnet · intento 6,incomplete,401609,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Sonnet → Codex Terra + revisión común Sonnet,accepted,544443,0.34533790000000003,0.43625540000000007,9,9,passed
+F02,medio-alto · flujo asíncrono financiero,Sonnet → Codex Sol + revisión común Sonnet,accepted,575701,0.4973051,0.6729097,9,9,passed
+F02,medio-alto · flujo asíncrono financiero,Opus → Codex Terra + revisión común Sonnet,incomplete,368237,,,,9,changes-requested
+F02,medio-alto · flujo asíncrono financiero,Opus → Codex Sol + revisión común Sonnet,incomplete,409513,,,,9,changes-requested
+P01,medio,Sonnet solo,accepted,40688,0.1179343,0.1179343,6,6,not-measured
+P01,medio,Sonnet → Haiku,accepted,139233,0.072195415,0.072295015,6,6,not-measured
+P01,medio,Haiku → Sonnet,accepted,68430,0.09291824,0.09414974000000001,6,6,not-measured
+P01,medio,Opus solo,accepted,55414,0.2615642,0.2615642,6,6,not-measured
+P01,medio,Opus → Haiku,accepted,108865,0.175016735,0.17531456,6,6,not-measured
+P01,medio,Haiku solo,accepted,96567,0.01627483,0.01627483,6,6,not-measured
