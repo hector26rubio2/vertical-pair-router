@@ -107,6 +107,16 @@ Sonnet solo pasó las pruebas con el menor coste registrado entre las estrategia
 
 </details>
 
+### Tokens, coste y correlación por tarea
+
+![Tokens totales, coste en USD y correlaciones de siete rutas en tres tareas de programación](docs/benchmarks/2026-12-07/codigo-correlacion.png)
+
+**En el piloto P01, Sonnet delegó en Haiku y redujo el coste estimado un 38,7 % aunque multiplicó los tokens por 3,42.** Las dos rutas pasaron los seis checks. Sonnet solo usó 40.688 tokens y costó USD 0,11793. Sonnet → Haiku usó 139.233 tokens y costó USD 0,07220–0,07230. En la caché LRU de la figura, la misma delegación elevó el coste de USD 0,03549 a USD 0,04139–0,04168.
+
+Arriba se leen los tokens y los dólares por entrega aprobada. Abajo se ve si el consumo o el coste de dos rutas tienden a subir y bajar en las mismas tareas. Cada coeficiente de Pearson usa tres pares, por lo que es exploratorio. P01 es un piloto independiente. [Datos de Claude y composiciones](docs/benchmarks/2026-12-07/programacion.csv) · [Contadores de GPT](docs/benchmarks/2026-12-07/codigo-gpt.csv).
+
+Los USD son estimaciones a precios de API. La cuota real de la suscripción queda sin medir. Para Claude se tomó el extremo superior del intervalo histórico, sumando coordinador y ejecutor. Para GPT se aplicaron las tarifas estándar por millón de tokens de entrada ordinaria, entrada en caché y salida, respectivamente. Terra usa 1/0,05/5 USD, Sol 2/0,10/10 USD y Astra 8/0,40/40 USD. El CSV de GPT carece del contador de escrituras de caché, por lo que el cálculo supone cero escrituras facturables. Claude editó archivos en noviembre y GPT los entregó en JSON en diciembre. [Tarifas de OpenAI](https://developers.openai.com/api/docs/pricing) · [Catálogo del ensayo](docs/research/openai-model-price-catalog.json).
+
 ## Limitaciones
 
 Los contadores cubren la actividad observada en esta máquina. La cuota de una suscripción puede incluir otras máquinas. Los dólares estimados no miden esa cuota. La disponibilidad de modelos depende de la cuenta. Windows cuenta con validación local y la aceptación con una cuenta corporativa de Copilot sigue pendiente. [Resultados y reproducción de benchmarks](docs/operations/resultados-benchmarks.md).
