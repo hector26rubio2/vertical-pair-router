@@ -1,34 +1,22 @@
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { retrieveCapabilities, type CapabilityCard } from "@vpr/knowledge";
 import {
   routeWorkflow,
-  inspectCodexAccount,
+  inspectProvider,
   type WorkflowRoutingRequest,
   type WorkflowCase,
 } from "@vpr/runtime";
 import type { CliIo } from "./cli.js";
-import { readProjectProfile } from "./project-workspace.js";
+import { readEffectiveProfile } from "./project-workspace.js";
+import { inspectNativeSelection } from "./native-selection.js";
+import { loadWorkflowCases } from "./workflow-cases.js";
 import { flagValue, moduleDirectory, readFirstJson } from "./models-shared.js";
 
-type ProjectProfile = Awaited<ReturnType<typeof readProjectProfile>>;
+type ProjectProfile = Awaited<ReturnType<typeof readEffectiveProfile>>;
 type OrchestrationPolicy = NonNullable<ProjectProfile["orchestration"]>;
 
-interface CaseLibraryRow extends WorkflowCase {
-  executorEffort?: string;
-  plannerEffort?: string;
-  executorProvider?: string;
-  plannerProvider?: string | null;
-}
-
-interface RequestRefinement {
-  request: WorkflowRoutingRequest;
-  availabilityVerification: string;
-}
-
 const inputDeclaredAvailability = "input-declared; not a live provider probe";
-const liveCodexAvailability =
-  "Codex model/effort and quota: native metadata probe; other providers: input-declared; file-tool access not verified";
 
 async function readWorkflowRequest(
   input: string,
@@ -116,136 +104,10 @@ async function applyCapabilityQuery(
   };
 }
 
-async function applyLiveCodexStatus(
-  request: WorkflowRoutingRequest,
-  policy: OrchestrationPolicy,
-): Promise<RequestRefinement> {
-  const status = await inspectCodexAccount();
-  const verifiedCodex = policy.models
-    .filter(
-      (model) =>
-        model.provider === "codex" &&
-        status.models.some(
-          (item) =>
-            item.model === model.model &&
-            item.supportedEfforts.includes(model.effort ?? "medium"),
-        ),
-    )
-    .map((model) => model.id);
-  const states = status.buckets
-    .filter((bucket) => bucket.limitId === "codex")
-    .map((bucket) => bucket.delegationCapacity);
-  const state = states.includes("limit-reached")
-    ? "limit-reached"
-    : states.length &&
-        states.every((value) => value === "available-at-observation")
-      ? "available"
-      : "unknown";
-  return {
-    request: {
-      ...request,
-      verifiedModelIds: [
-        ...request.verifiedModelIds.filter(
-          (id) =>
-            policy.models.find((model) => model.id === id)?.provider !==
-            "codex",
-        ),
-        ...verifiedCodex,
-      ],
-      providerCapacity: [
-        ...(request.providerCapacity ?? []).filter(
-          (item) => item.provider !== "codex",
-        ),
-        {
-          provider: "codex",
-          state,
-          observedAt: new Date().toISOString(),
-          source: "provider_reported",
-        },
-      ],
-    },
-    availabilityVerification: liveCodexAvailability,
-  };
-}
-
-function resolveLocalHistoryRow(
-  row: CaseLibraryRow,
-  request: WorkflowRoutingRequest,
-  policy: OrchestrationPolicy,
-): WorkflowCase | undefined {
-  const executorIds =
-    row.plannerId === null
-      ? [
-          request.currentModelId,
-          request.preferredExecutorId,
-          ...(request.executorModelIds ?? []),
-        ]
-      : [
-          request.preferredExecutorId,
-          ...(request.executorModelIds ?? []),
-          request.currentModelId,
-        ];
-  const executor = executorIds
-    .map((id) =>
-      policy.models.find(
-        (model) =>
-          model.id === id &&
-          model.provider === row.executorProvider &&
-          model.model === row.executorId &&
-          (model.effort ?? "medium") === row.executorEffort,
-      ),
-    )
-    .find((model) => model !== undefined);
-  const planner =
-    row.plannerId === null
-      ? null
-      : policy.models.find(
-          (model) =>
-            [request.plannerId, request.advancedPlannerId].includes(model.id) &&
-            model.provider === row.plannerProvider &&
-            model.model === row.plannerId &&
-            (model.effort ?? "medium") === row.plannerEffort,
-        );
-  if (!executor || planner === undefined) return undefined;
-  return { ...row, executorId: executor.id, plannerId: planner?.id ?? null };
-}
-
-async function loadLocalHistory(
-  root: string,
-  request: WorkflowRoutingRequest,
-  policy: OrchestrationPolicy,
-): Promise<WorkflowCase[]> {
-  const localHistory: WorkflowCase[] = [];
-  try {
-    const text = await readFile(
-      join(root, ".vpr/benchmarks/workflow-cases.json"),
-      "utf8",
-    );
-    if (Buffer.byteLength(text) > 1_048_576)
-      throw new Error("Workflow case library exceeds 1 MiB");
-    const library = JSON.parse(text) as { rows?: CaseLibraryRow[] };
-    if (!Array.isArray(library.rows))
-      throw new TypeError("Invalid local workflow case library");
-    for (const row of library.rows) {
-      if (
-        !row ||
-        typeof row.caseId !== "string" ||
-        typeof row.executorId !== "string" ||
-        typeof row.taskSignature !== "string"
-      )
-        continue;
-      const resolved = resolveLocalHistoryRow(row, request, policy);
-      if (resolved) localHistory.push(resolved);
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  return localHistory;
-}
-
 export async function runModelPlan(
   args: readonly string[],
   io: CliIo,
+  inspect: typeof inspectProvider = inspectProvider,
 ): Promise<number> {
   const input = flagValue(args, "--input");
   if (!input) {
@@ -255,7 +117,7 @@ export async function runModelPlan(
     return 2;
   }
   const root = resolve(flagValue(args, "--project") ?? process.cwd());
-  const profile = await readProjectProfile(root);
+  const profile = await readEffectiveProfile(root);
   if (!profile.orchestration)
     throw new Error(
       "Configure orchestration before requesting a workflow plan",
@@ -275,19 +137,26 @@ export async function runModelPlan(
     request = refined.request;
     capabilityEvidence = refined.capabilityEvidence;
   }
-  if (
-    args.includes("--live-status") &&
-    request.allowedProviders.includes("codex") &&
-    profile.policy.allowedProviders?.includes("codex")
-  ) {
-    const refined = await applyLiveCodexStatus(request, policy);
-    request = refined.request;
-    availabilityVerification = refined.availabilityVerification;
+  if (args.includes("--live-status")) {
+    const { permitted, verified, statuses } = await inspectNativeSelection(
+      policy.models, request.allowedProviders, profile.policy.allowedProviders ?? [], root, inspect,
+    );
+    request = { ...request, allowedProviders: permitted, verifiedModelIds: verified.map(model => model.id),
+      providerCapacity: statuses.map(status => ({
+        provider: status.provider, state: status.quota, observedAt: status.observedAt, source: "provider_reported",
+      })),
+    };
+    availabilityVerification = "Native subscription metadata; individual Claude entitlement and file-tool access require execution";
   }
-  const localHistory = await loadLocalHistory(root, request, policy);
+  const resolveHistory = await loadWorkflowCases(root, policy);
+  let caseLibraryRowsLoaded = 0;
   const result = routeWorkflow(policy, {
     ...request,
-    history: [...(request.history as readonly WorkflowCase[]), ...localHistory],
+    history: (roles) => {
+      const localHistory = resolveHistory(roles);
+      caseLibraryRowsLoaded = localHistory.length;
+      return [...(request.history as readonly WorkflowCase[]), ...localHistory];
+    },
     allowedProviders: request.allowedProviders.filter((provider) =>
       profile.policy.allowedProviders?.includes(provider),
     ),
@@ -296,7 +165,7 @@ export async function runModelPlan(
   io.stdout(
     JSON.stringify({
       ...result,
-      caseLibraryRowsLoaded: localHistory.length,
+      caseLibraryRowsLoaded,
       availabilityVerification,
       capabilityEvidence,
     }) + "\n",

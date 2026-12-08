@@ -79,6 +79,10 @@ test('hierarchical execution reclassifies each story, preserves dependencies and
   p.materializeTasks = async stories => stories.map(story => ({...story, taskId: 'task_' + story.id}));
   const result = await runHierarchicalTrial({taskId: 'F02', triager: 'sonnet', designer: 'sonnet',
     advancedDesigner: 'opus', reviewer: 'sonnet', limits: handoff.limits}, p);
+  for (const phase of p.seen) {
+    if (phase.phase === 'design' || phase.phase === 'triage') assert.equal(phase.taskId, 'F02');
+    else assert.equal(phase.taskId, 'task_' + phase.cellId.split(':')[1]);
+  }
   assert.deepEqual(classified, ['a', 'b']); assert.equal(result.designer, 'opus');
   assert.equal(result.escalationReason, 'invariant-ambiguity');
   assert.deepEqual(result.assignments.map(a => a.model), ['haiku', 'sonnet']);
@@ -98,4 +102,16 @@ test('cancellation preserves the last partial receipt and cannot claim complete 
   assert.equal(result.completeAccounting, false);
   assert.equal(result.cost.observedMax, .005);
   assert.equal(p.saved[0].id, 'partial'); assert.equal(result.trials.filter(t => t.accepted).length, 0);
+});
+test('hierarchical materialization must map the complete design to distinct tasks before routing', async () => {
+  const stories = ['a', 'b'].map(id => ({id, model: 'haiku', files: [id], dependencies: []}));
+  const spec = {taskId: 'parent', triager: 's', designer: 's', advancedDesigner: 'o', reviewer: 's', limits: handoff.limits};
+  for (const tasks of [[], [{...stories[0], taskId: 'a'}], stories.map(story => ({...story, taskId: 'same'}))]) {
+    const p = ports(), run = p.phase;
+    p.phase = async input => ({...await run(input), stories});
+    p.materializeTasks = async () => tasks;
+    p.routeStory = () => assert.fail('incomplete designs must never route');
+    await assert.rejects(runHierarchicalTrial(spec, p), /one distinct Task/);
+    assert.deepEqual(p.seen.map(input => input.phase), ['triage', 'design']);
+  }
 });

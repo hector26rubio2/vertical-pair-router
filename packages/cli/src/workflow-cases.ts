@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { WorkflowRoles, WorkflowCase } from "@vpr/runtime";
+import { requestedModelEffort, type WorkflowRoles, type WorkflowCase } from "@vpr/runtime";
 import type { ProjectProfileV1 } from "@vpr/config";
 export async function loadWorkflowCases(
   root: string,
@@ -21,18 +21,9 @@ export async function loadWorkflowCases(
     rows.flatMap((row) => {
       if (!row || typeof row.caseId !== "string" || typeof row.taskSignature !== "string")
         return [];
-      const ids =
-        row.plannerId === null
-          ? [
-              request.currentModelId,
-              request.preferredExecutorId,
-              ...(request.executorModelIds ?? []),
-            ]
-          : [
-              request.preferredExecutorId,
-              ...(request.executorModelIds ?? []),
-              request.currentModelId,
-            ];
+      const ids = row.plannerId === null
+        ? [request.currentModelId, request.preferredExecutorId, ...request.executorModelIds]
+        : [request.preferredExecutorId, ...request.executorModelIds, request.currentModelId];
       const executor = ids
         .map((id) =>
           policy.models.find(
@@ -40,7 +31,7 @@ export async function loadWorkflowCases(
               model.id === id &&
               model.provider === row.executorProvider &&
               model.model === row.executorId &&
-              (model.effort ?? "medium") === row.executorEffort,
+              requestedModelEffort(model) === row.executorEffort,
           ),
         )
         .find(Boolean);
@@ -52,7 +43,7 @@ export async function loadWorkflowCases(
                 [request.plannerId, request.advancedPlannerId].includes(model.id) &&
                 model.provider === row.plannerProvider &&
                 model.model === row.plannerId &&
-                (model.effort ?? "medium") === row.plannerEffort,
+                requestedModelEffort(model) === row.plannerEffort,
             );
       if (!executor || planner === undefined) return [];
       const technical =
@@ -63,7 +54,7 @@ export async function loadWorkflowCases(
                 model.id === request.technicalPlannerId &&
                 model.provider === row.technicalPlannerProvider &&
                 model.model === row.technicalPlannerId &&
-                (model.effort ?? "medium") === row.technicalPlannerEffort,
+                requestedModelEffort(model) === row.technicalPlannerEffort,
             );
       if (technical === undefined) return [];
       const reviewer =
@@ -81,7 +72,7 @@ export async function loadWorkflowCases(
                   ].includes(model.id) &&
                   model.provider === row.reviewerProvider &&
                   model.model === row.reviewerId &&
-                  (model.effort ?? "medium") === row.reviewerEffort,
+                  requestedModelEffort(model) === row.reviewerEffort,
               );
       if (reviewer === undefined) return [];
       return [

@@ -2,6 +2,12 @@
 
 Notable changes to Vertical Pair Router are documented here.
 
+## 0.3.0 (2026-12-08)
+
+- El planificador y el ejecutor comparten los filtros de modelos, esfuerzo y cuota de los proveedores autorizados, incluido Copilot.
+- El router puede delegar la lectura de Graphify. El README incluye el flujo de decisión y las matrices de tokens, coste estimado y tiempo.
+- Las campañas jerárquicas validan las tareas del diseño y comprueban el resultado integrado. El backlog protege las confirmaciones y escrituras concurrentes.
+
 ## 0.2.0 (2026-12-01)
 
 - La protecciÃ³n de Haiku queda desactivada por defecto en la sesiÃ³n principal y los subagentes. Al activarla, `warn` avisa y permite continuar. Solo `block` puede detener una peticiÃ³n.

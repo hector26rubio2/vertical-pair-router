@@ -117,6 +117,22 @@ Arriba se leen los tokens y los dólares por entrega aprobada. Abajo se ve si el
 
 Los USD son estimaciones a precios de API. La cuota real de la suscripción queda sin medir. Para Claude se tomó el extremo superior del intervalo histórico, sumando coordinador y ejecutor. Para GPT se aplicaron las tarifas estándar por millón de tokens de entrada ordinaria, entrada en caché y salida, respectivamente. Terra usa 1/0,05/5 USD, Sol 2/0,10/10 USD y Astra 8/0,40/40 USD. El CSV de GPT carece del contador de escrituras de caché, por lo que el cálculo supone cero escrituras facturables. Claude editó archivos en noviembre y GPT los entregó en JSON en diciembre. [Tarifas de OpenAI](https://developers.openai.com/api/docs/pricing) · [Catálogo del ensayo](docs/research/openai-model-price-catalog.json).
 
+### Relación entre tokens, coste y tiempo
+
+![Relación de tokens, coste y segundos del agente en siete rutas y tres tareas](docs/benchmarks/2026-12-07/relacion-tokens-coste-tiempo.png)
+
+Cada tripleta corresponde al mismo intento aprobado. El tiempo excluye los checks externos. La parte inferior muestra la correlación de Pearson entre cada par de métricas dentro de una ruta, con tres tareas por coeficiente. En P01, Sonnet → Haiku estimó un coste 38,7 % menor que Sonnet solo y tardó 90,1 s frente a 41,9 s. [Datos por ejecución y ruta](docs/benchmarks/2026-12-07/relacion-tokens-coste-tiempo.csv).
+
+En Copilot, el perfil propone GPT-6.2 Sol y Astra. VPR consulta el catálogo de la cuenta al conectar y filtra por identificador, política, rol, esfuerzo y cuota observada. Las mediciones GPT de la figura corresponden a Codex. La aceptación y las métricas con una cuenta real de Copilot siguen pendientes.
+
+### Consultas inversas y selección del lector
+
+Para obtener los llamadores indexados de un símbolo, usa `vpr tools callers --project . --symbol <id> --depth 2`. El resultado incluye distancia mínima, archivo y ubicación. Sigue las aristas de llamada directa de Graphify. Un nombre ambiguo devuelve los IDs candidatos. Ejecuta `vpr tools graph --project .` para actualizar el índice.
+
+En `vpr agent run`, una tarea con Graphify habilitado puede indicar `callerSymbol` para recuperar sus llamadores. El campo opcional `graphReaderId` permite ensayar un modelo ligero autorizado con rol de inventario. La vista previa incluye las firmas en `graphRecipes`. Para la selección automática, VPR compara previsiones de USD de referencia por resultado aceptado para la receta completa, con y sin lector. Las muestras de cada receta van en la biblioteca de casos bajo su firma. En ausencia de previsiones comparables conserva la ruta sin lector. Una tarea simple de bajo riesgo con checks puede ir directa por defecto. Una petición explícita de planificación conserva prioridad.
+
+[Benchmarks, correlaciones y árbol de decisión del 7 de diciembre](docs/benchmarks/2026-12-07/README.md).
+
 ## Limitaciones
 
 Los contadores cubren la actividad observada en esta máquina. La cuota de una suscripción puede incluir otras máquinas. Los dólares estimados no miden esa cuota. La disponibilidad de modelos depende de la cuenta. Windows cuenta con validación local y la aceptación con una cuenta corporativa de Copilot sigue pendiente. [Resultados y reproducción de benchmarks](docs/operations/resultados-benchmarks.md).

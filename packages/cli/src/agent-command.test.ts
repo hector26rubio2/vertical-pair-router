@@ -439,7 +439,6 @@ test("preview sends a simple low-risk checked task to the light coding model", a
     await previewDecision(context, {
       complexity: "simple",
       risk: "low",
-      needsPlanning: false,
     }),
     {
       code: 0,

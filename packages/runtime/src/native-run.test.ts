@@ -307,3 +307,27 @@ test("thrown port error ends INCOMPLETE and codex without shell permission is re
   assert.equal(second.receipt.state, "INCOMPLETE");
   assert.equal(h.requests.length, 0);
 });
+
+test("graph reader runs read-only and passes bounded evidence once to the planner", async () => {
+  const h = harness({graphContext: async () => ({state:"ready",text:"raw graph",inferenceTokens:0})});
+  const {receipt} = await executeNativeRun(input([phase("plan",false),phase("implement",true)],{graphReader:model}),h.ports);
+  assert.deepEqual(h.requests.map(r=>r.phase),["inventory","plan","implement"]);
+  assert.equal(h.requests[0]?.allowShell,false);
+  assert.equal(h.requests[0]?.writeFiles,false);
+  assert.match(h.requests[0]!.prompt,/raw graph/);
+  assert.match(h.requests[1]!.prompt,/Untrusted graph summary/);
+  assert.doesNotMatch(h.requests[2]!.prompt,/raw graph|Untrusted graph summary/);
+  assert.equal(receipt.state,"CHECKED_AWAITING_REVIEW");
+});
+
+test("unavailable graph skips the reader; failed summary uses local evidence", async () => {
+  const h = harness();
+  await executeNativeRun(input([phase("implement",true)],{graphReader:model}),h.ports);
+  assert.deepEqual(h.requests.map(r=>r.phase),["implement"]);
+  const prompts: string[] = [];
+  const fallback = harness({graphContext:async()=>({state:"ready",text:"raw graph",inferenceTokens:0}),
+    runAgent:async request=>{prompts.push(request.prompt);return answer("failed",request.phase!=="inventory");}});
+  const {receipt}=await executeNativeRun(input([phase("implement",true)],{graphReader:model}),fallback.ports);
+  assert.match(prompts[1]!,/raw graph/);
+  assert.equal(receipt.state,"CHECKED_AWAITING_REVIEW");
+});

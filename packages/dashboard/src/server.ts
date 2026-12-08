@@ -74,14 +74,12 @@ export async function createDashboardServer(
         return json(response, 200, nativeUsageView(await options.readNativeUsage()));
       }
       if (request.method === "GET" && request.url === "/api/snapshot") {
-        const events = await options.storage.readEvents(options.projectId);
+        const {events, stories, tasks, runs} = await options.backlog.snapshot();
         const glossaryTarget = await resolveGlossaryPath(options.root, options.glossaryPath);
-        const stories = await options.backlog.listStories();
-        const tasks = await options.backlog.listTasks();
         return json(response, 200, {
           stories,
           tasks,
-          runs: await options.backlog.listRuns(),
+          runs,
           subscriptions: options.subscriptions ?? [],
           subscriptionQuota: events
             .filter((event) => event.type === "SubscriptionQuotaObserved")

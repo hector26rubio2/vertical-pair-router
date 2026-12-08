@@ -52,6 +52,7 @@ test("previews, confirms, deduplicates and versions a Story", async (context) =>
   const proposal = await service.previewStory(draft);
   assert.equal(proposal.action, "create");
   await assert.rejects(service.commitStory(proposal), ConfirmationRequiredError);
+  await assert.rejects(service.commitStory({ ...proposal, observedLastEventId: projectId }, { confirmed: true }), BacklogConflictError);
   const created = await service.commitStory(proposal, { confirmed: true });
   assert.equal(created.revision, 1);
   assert.equal(created.story.status, "READY");
@@ -62,10 +63,12 @@ test("previews, confirms, deduplicates and versions a Story", async (context) =>
 
   const patch = await service.previewStoryPatch(created.story.storyId, {
     expectedRevision: 1,
+    title: "Route from verified capability evidence",
     desiredOutcome: "A deterministic, explainable route with evidence."
   });
   const updated = await service.commitStoryPatch(patch, { confirmed: true });
   assert.equal(updated.revision, 2);
+  await assert.rejects(service.commitStory(duplicate, { confirmed: true }), BacklogConflictError);
   assert.equal((await service.getStoryVersions(created.story.storyId)).length, 2);
 
   const noOp = await service.previewStoryPatch(created.story.storyId, { expectedRevision: 2 });
@@ -254,4 +257,26 @@ test("completing a Task promotes dependants whose prerequisites are complete", a
   await service.transitionTask(tasks[0]!.taskId, "RUNNING");
   await service.transitionTask(tasks[0]!.taskId, "COMPLETED");
   assert.equal((await service.getTask(tasks[1]!.taskId))?.status, "READY");
+});
+test("two connections cannot confirm the same Story revision", async context => {
+  const root = await mkdtemp(join(tmpdir(), "vpr-story-race-"));
+  const stores = [new SqliteStorage(join(root, "events.sqlite")), new SqliteStorage(join(root, "events.sqlite"))];
+  context.after(async () => {
+    for (const store of stores) await store.close();
+    await rm(root, {recursive:true, force:true});
+  });
+  for (const store of stores) await store.initialize();
+  const nextId = ids();
+  const services = stores.map(storage => new BacklogService({projectId, storage, actor:"test",
+    confirmation:"required", now:()=>new Date().toISOString(), nextId}));
+  const first = services[0]!;
+  const draft = createStoryDraftFromGrill({projectId, title:"Concurrent change", need:"Verify commits",
+    desiredOutcome:"One revision wins", acceptanceCriteria:["One conflict"], exclusions:[], openQuestions:[], attachments:[]});
+  const {story} = await first.commitStory(await first.previewStory(draft), {confirmed:true});
+  const patches = await Promise.all(services.map((svc,i) => svc.previewStoryPatch(story.storyId,
+    {expectedRevision:1, desiredOutcome:"Outcome "+i})));
+  const results = await Promise.allSettled(services.map((svc,i) => svc.commitStoryPatch(patches[i]!, {confirmed:true})));
+  assert.equal(results.filter(r => r.status === "fulfilled").length,1);
+  assert.ok(results.some(r => r.status === "rejected" && r.reason instanceof BacklogConflictError));
+  assert.deepEqual((await first.getStoryVersions(story.storyId)).map(r=>r.revision),[1,2]);
 });

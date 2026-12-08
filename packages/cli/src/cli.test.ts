@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+import { runModelPlan } from "./models-plan.js";
 import { runCli } from "./cli.js";
 
 test("workflow proposal uses local rules and cannot widen project provider policy", async (context) => {
@@ -143,6 +144,15 @@ test("workflow proposal uses local rules and cannot widen project provider polic
   assert.equal(local.executorId, "haiku");
   assert.equal(local.plannerId, "sonnet");
   assert.equal(local.caseLibraryRowsLoaded, 6);
+  const withReviewer = rows.map(row => ({...row, reviewerId:"claude-sonnet-5-5", reviewerEffort:"medium", reviewerProvider:"claude"}));
+  await writeFile(join(root, ".vpr/benchmarks/workflow-cases.json"), JSON.stringify({rows:withReviewer}));
+  await writeFile(input, JSON.stringify({...request, complexity:"normal", reviewerId:"sonnet"}));
+  output = "";
+  assert.equal(await runCli(["models", "plan", "--project", root, "--input", input], io),0);
+  assert.equal(JSON.parse(output).status,"historical-forecast");
+  assert.equal(JSON.parse(output).reviewerId,"sonnet");
+  await writeFile(join(root, ".vpr/benchmarks/workflow-cases.json"), JSON.stringify({rows}));
+
   await writeFile(
     input,
     JSON.stringify({ ...request, complexity: "normal", taskSignature: "unrelated-task" }),
@@ -193,6 +203,30 @@ test("workflow proposal uses local rules and cannot widen project provider polic
     ),
   );
   assert.equal(sourced.decisionInferenceTokens, 0);
+  await writeFile(input, JSON.stringify(request));
+  output = "";
+  const probed: string[] = [];
+  assert.equal(await runModelPlan(["--project", root, "--input", input, "--live-status"], io, async provider => {
+    probed.push(provider);
+    return { provider, status: "ready", accountKey: "test", models: [], quota: "available", reason: "test",
+      observedAt: new Date().toISOString(), inferenceTokens: 0 };
+  }), 3);
+  assert.deepEqual(probed, ["claude"]);
+  assert.equal(JSON.parse(output).status, "blocked");
+  const previousGlobal = process.env.VPR_GLOBAL_PROFILE;
+  try {
+    process.env.VPR_GLOBAL_PROFILE = join(root, "restricted-global.json");
+    await writeFile(process.env.VPR_GLOBAL_PROFILE, JSON.stringify({
+      schemaVersion: 1, protectedPolicy: { allowedProviders: ["local"] }, defaults: {}
+    }));
+    await writeFile(input, JSON.stringify(request));
+    output = "";
+    assert.equal(await runCli(["models", "plan", "--project", root, "--input", input], io), 3);
+    assert.equal(JSON.parse(output).status, "blocked");
+  } finally {
+    if (previousGlobal === undefined) delete process.env.VPR_GLOBAL_PROFILE;
+    else process.env.VPR_GLOBAL_PROFILE = previousGlobal;
+  }
 });
 
 test("shows subscription plan prices separately and measures only observed quota deltas", async (context) => {
@@ -624,4 +658,23 @@ test("exports JSONL and deletes project data only with exact confirmation", asyn
     ),
     0,
   );
+});
+test("recent benchmark evidence stays historical and belongs to its provider", async context => {
+  const root = await mkdtemp(join(tmpdir(),"vpr-provenance-"));
+  context.after(()=>rm(root,{force:true,recursive:true}));
+  const dir = join(root,".vpr/benchmarks");
+  await mkdir(dir,{recursive:true});
+  const row={provider:"claude",requestedModel:"claude-haiku-5-5",modelVerification:"confirmed",
+    source:"provider_reported",complexity:"simple",checksPassed:true,totalTokens:123,taskId:"case"};
+  await writeFile(join(dir,"model-cases-123.json"), JSON.stringify({at:new Date().toISOString(),rows:[
+    row,{...row,provider:"copilot"}
+  ]}));
+  let output="";
+  await runCli(["models","query","--project",root,"--query","codigo simple"],{stdout:v=>{output+=v;},stderr:()=>{}});
+  const result=JSON.parse(output);
+  const hit=result.results.find((item:{card:{id:string}})=>item.card.id==="claude-haiku-5-5");
+  assert.equal(hit.sampleSize,1);
+  assert.equal(hit.accountVerified,false);
+  assert.equal(hit.availability,null);
+  assert.equal(result.availabilitySource,"not-probed");
 });

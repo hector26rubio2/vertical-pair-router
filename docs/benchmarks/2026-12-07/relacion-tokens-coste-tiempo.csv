@@ -1,0 +1,28 @@
+tarea,ruta,tokens,usd_referencia,segundos_agente,fuente
+W04,Haiku solo,27309,0.00342955,23.05,Claude; extremo superior histórico
+W06,Opus → Haiku,59594,0.13260281,54.538,Claude; extremo superior histórico
+W06,Haiku solo,39065,0.00569651,33.713,Claude; extremo superior histórico
+W08,Haiku solo,33964,0.00428801,28.796,Claude; extremo superior histórico
+W04,Opus → Haiku,41909,0.09035081,42.821,Claude; extremo superior histórico
+W08,Opus → Haiku,56077,0.12141772,53.787,Claude; extremo superior histórico
+W04,Sonnet → Haiku,44150,0.03871753,46.692,Claude; extremo superior histórico
+W04,Sonnet solo,11691,0.0256902,17.659,Claude; extremo superior histórico
+W06,Sonnet → Haiku,63373,0.04723242,53.121,Claude; extremo superior histórico
+W06,Sonnet solo,16040,0.0461954,22.811,Claude; extremo superior histórico
+W08,Sonnet → Haiku,45036,0.04168225,41.512,Claude; extremo superior histórico
+W08,Sonnet solo,16756,0.0354879,23.21,Claude; extremo superior histórico
+P01,Sonnet solo,40688,0.1179343,41.947,Claude; extremo superior histórico
+P01,Sonnet → Haiku,139233,0.07229502,90.067,Claude; extremo superior histórico
+P01,Haiku → Sonnet,68430,0.09414974,53.964,Claude; extremo superior histórico
+P01,Opus solo,55414,0.2615642,75.858,Claude; extremo superior histórico
+P01,Opus → Haiku,108865,0.17531456,108.307,Claude; extremo superior histórico
+P01,Haiku solo,96567,0.01627483,92.088,Claude; extremo superior histórico
+W04,GPT-6.2 Astra,18129,0.163016,18.078,"Codex; API estándar, 0 escrituras de caché supuestas"
+W04,GPT-6.2 Sol,18252,0.041576,17.907,"Codex; API estándar, 0 escrituras de caché supuestas"
+W04,GPT-6.1 Terra,16656,0.0043792,14.625,"Codex; API estándar, 0 escrituras de caché supuestas"
+W06,GPT-6.2 Astra,19688,0.2136,41.172,"Codex; API estándar, 0 escrituras de caché supuestas"
+W06,GPT-6.2 Sol,19919,0.022454,43.562,"Codex; API estándar, 0 escrituras de caché supuestas"
+W06,GPT-6.1 Terra,17770,0.0160244,30.219,"Codex; API estándar, 0 escrituras de caché supuestas"
+W08,GPT-6.2 Astra,18589,0.179976,25.141,"Codex; API estándar, 0 escrituras de caché supuestas"
+W08,GPT-6.2 Sol,18775,0.046446,28.485,"Codex; API estándar, 0 escrituras de caché supuestas"
+W08,GPT-6.1 Terra,17094,0.0063972,22.766,"Codex; API estándar, 0 escrituras de caché supuestas"

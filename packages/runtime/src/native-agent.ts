@@ -228,7 +228,7 @@ export async function runNativeAgent(
           model: input.model.model,
           policy: { allowedModels: [input.model.model] },
           workingDirectory: input.cwd,
-          inference: { reasoningEffort: input.model.effort ?? "medium" },
+          ...(input.model.effort ? { inference: { reasoningEffort: input.model.effort } } : {}),
           tools: {
             excludedTools: [
               "task",

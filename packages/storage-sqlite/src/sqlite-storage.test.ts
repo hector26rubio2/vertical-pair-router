@@ -209,3 +209,17 @@ test("previews retention from events and applies only with exact project confirm
   await storage.close();
 });
 
+test("conditional batch rolls back earlier inserts and rejects a stale writer", async context => {
+  const dir = await mkdtemp(join(tmpdir(),"vpr-conditional-"));
+  const store = new SqliteStorage(join(dir,"events.sqlite"));
+  await store.initialize();
+  context.after(async()=>{await store.close();await rm(dir,{recursive:true,force:true});});
+  const a: DomainEvent = {schemaVersion:1,eventId:"evt_a",projectId:"project_batch",actor:"test",
+    occurredAt:"2026-12-08T00:00:00Z",type:"backlog.task.created",payload:{}};
+  const b: DomainEvent = {...a,eventId:"evt_b"};
+  await assert.rejects(store.appendIfCurrent(a.projectId,null,[a,{...b,payload:{password:"example"}}]));
+  assert.deepEqual(await store.readEvents(a.projectId),[]);
+  assert.equal(await store.appendIfCurrent(a.projectId,null,[a,b]),true);
+  assert.equal(await store.appendIfCurrent(a.projectId,null,[{...a,eventId:"evt_stale"}]),false);
+  assert.deepEqual(await store.readEvents(a.projectId),[a,b]);
+});

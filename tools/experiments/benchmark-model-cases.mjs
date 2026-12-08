@@ -180,6 +180,7 @@ for (const profile of profiles) {
     });
     const { answer, ...receipt } = result;
     rows.push({
+      provider: "claude",
       taskId: task.id,
       complexity: task.complexity,
       acceptanceHash: createHash("sha256").update(JSON.stringify(task)).digest("hex"),

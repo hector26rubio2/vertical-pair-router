@@ -63,6 +63,10 @@ export function normalizeCopilotQuota(value: unknown) {
       ];
     });
 }
+export function requestedModelEffort(model: Pick<AgentModel, "provider" | "effort">) {
+  return model.effort ?? (model.provider === "copilot" ? undefined : "medium");
+}
+
 export function filterNativeModels(
   models: readonly AgentModel[],
   allowed: readonly string[],
@@ -72,6 +76,7 @@ export function filterNativeModels(
     const status = statuses.find((status) => status.provider === model.provider),
       listed = status?.models.find((item) => item.model === model.model);
     const reasons = [];
+    const effort = requestedModelEffort(model);
     if (model.provider !== "claude" && /haiku/iu.test(model.model))
       reasons.push("haiku-context-preflight-unavailable-for-provider");
     if (!allowed.includes(model.provider)) reasons.push("provider-not-authorized");
@@ -85,8 +90,9 @@ export function filterNativeModels(
       if (!listed) reasons.push("model-not-listed-or-disabled-by-policy");
       else if (
         listed.access === "listed" &&
-        listed.supportedEfforts.length &&
-        !listed.supportedEfforts.includes(model.effort ?? "medium")
+        effort !== undefined &&
+        (model.provider === "copilot" || listed.supportedEfforts.length > 0) &&
+        !listed.supportedEfforts.includes(effort)
       )
         reasons.push("effort-not-supported");
       if (status.quota === "limit-reached") reasons.push("quota-exhausted");

@@ -1,0 +1,16 @@
+route,level,expected,answer,passed,input,output,cached,tokens
+gpt-6.1-terra,Simple,"A,C","A, C",True,16036,7,7168,16043
+gpt-6.1-terra,Media,D,D,True,16049,21,7168,16070
+gpt-6.1-terra,Compleja,"E,F","E, F",True,16058,43,15872,16101
+gpt-6.2-sol,Simple,"A,C","A,C",True,17520,6,0,17526
+gpt-6.2-sol,Media,D,D,True,17533,5,0,17538
+gpt-6.2-sol,Compleja,"E,F","E,F",True,17542,6,0,17548
+gpt-6.2-astra,Simple,"A,C","A,C",True,17469,6,0,17475
+gpt-6.2-astra,Media,D,D,True,16540,5,0,16545
+gpt-6.2-astra,Compleja,"E,F","E,F",True,17491,36,13824,17527
+gpt-6.1-terra+gpt-6.2-astra,Simple,"A,C","A,C",True,33507,13,7168,33520
+gpt-6.1-terra+gpt-6.2-astra,Media,D,D,True,32589,26,7168,32615
+gpt-6.1-terra+gpt-6.2-astra,Compleja,"E,F","E,F",True,33551,62,15872,33613
+gpt-6.2-astra+gpt-6.2-sol,Simple,"A,C","A,C",True,34990,12,7552,35002
+gpt-6.2-astra+gpt-6.2-sol,Media,D,D,True,33131,10,0,33141
+gpt-6.2-astra+gpt-6.2-sol,Compleja,"E,F","E,F",True,35034,42,13824,35076

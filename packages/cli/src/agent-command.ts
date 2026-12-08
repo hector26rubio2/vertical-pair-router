@@ -3,9 +3,7 @@ import { join, resolve, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID, createHash } from "node:crypto";
 import {
-  routeWorkflow,
   inspectProvider,
-  filterNativeModels,
   runNativeAgent,
   executeNativeRun,
   nativeWorkspace,
@@ -17,9 +15,11 @@ import {
 } from "@vpr/runtime";
 import type { CliIo } from "./cli.js";
 import { readEffectiveProfile } from "./project-workspace.js";
+import { inspectNativeSelection } from "./native-selection.js";
 import { loadWorkflowCases } from "./workflow-cases.js";
 import { createSafeProcessRunner } from "@vpr/quality";
 import { secretFindings } from "@vpr/quality/staged-security";
+import { selectGraphWorkflow } from "./graph-workflow.js";
 import { graphContext } from "./graph-context.js";
 
 /** Actual bounded native execution. Inspection never persists account credentials. */
@@ -51,6 +51,8 @@ export async function runAgentCommand(
     title?: string;
     allowedPaths?: string[];
     requiredChecks?: string[];
+    graphReaderId?: string;
+    callerSymbol?: string;
     parentSessionId?: string;
     phaseTimeoutMs?: number;
     totalTimeoutMs?: number;
@@ -93,19 +95,9 @@ export async function runAgentCommand(
     !task.requiredChecks.every((name) => typeof name === "string" && profile.checks[name])
   )
     throw Error("Task requires prompt, relative allowedPaths and configured requiredChecks");
-  const permitted = (task.allowedProviders ?? profile.policy.allowedProviders ?? []).filter(
-    (provider) =>
-      profile.policy.allowedProviders?.includes(provider) &&
-      ["claude", "codex", "copilot"].includes(provider),
-  );
-  const statuses = await Promise.all(
-    [...new Set(permitted)].map((provider) =>
-      services.inspectProvider(provider as "claude" | "codex" | "copilot", policy.models, root),
-    ),
-  );
-  const selectionFilters = filterNativeModels(policy.models, permitted, statuses);
-  const verified = policy.models.filter((model) =>
-    selectionFilters.some((item) => item.modelId === model.id && item.eligible),
+  const allowed = profile.policy.allowedProviders ?? [];
+  const { permitted, statuses, selectionFilters, verified } = await inspectNativeSelection(
+    policy.models, task.allowedProviders ?? allowed, allowed, root, services.inspectProvider,
   );
   const role = task.executionRole ?? "coding";
   const request: WorkflowRoutingRequest = {
@@ -113,7 +105,9 @@ export async function runAgentCommand(
     complexity: task.complexity ?? "normal",
     risk: task.risk ?? "medium",
     executionRole: role,
-    needsPlanning: task.needsPlanning ?? true,
+    needsPlanning:
+      task.needsPlanning ??
+      !(task.complexity === "simple" && task.risk === "low" && task.requiredChecks.length > 0),
     ...(task.technicalPlannerId ? { technicalPlannerId: task.technicalPlannerId } : {}),
     ...(task.reviewerId ? { reviewerId: task.reviewerId } : {}),
     ...(task.planningMode ? { planningMode: task.planningMode } : {}),
@@ -142,10 +136,36 @@ export async function runAgentCommand(
       source: "provider_reported",
     })),
   };
+  if (
+    task.callerSymbol !== undefined &&
+    (typeof task.callerSymbol !== "string" ||
+      !task.callerSymbol.trim() ||
+      task.callerSymbol.length > 500)
+  )
+    throw Error("callerSymbol requires a nonempty graph symbol or ID");
+  if (task.callerSymbol && !profile.setup?.integrations.graphify)
+    throw Error("callerSymbol requires Graphify");
+  const readers = profile.setup?.integrations.graphify
+    ? verified.filter((model) => model.roles.includes("inventory") && model.tier === "light")
+    : [];
   const history = await loadWorkflowCases(root, policy);
-  const decision = routeWorkflow(policy, { ...request, history });
+  const {
+    decision,
+    reader: graphReader,
+    graphRecipes,
+  } = selectGraphWorkflow(
+    policy,
+    { ...request, history },
+    task.callerSymbol,
+    readers,
+    task.graphReaderId,
+    Boolean(profile.setup?.integrations.graphify),
+  );
   if (args[0] === "detect" || args.includes("--preview") || decision.status === "blocked") {
-    io.stdout(JSON.stringify({ dispatched: false, decision, statuses, selectionFilters }) + "\n");
+    io.stdout(
+      JSON.stringify({ dispatched: false, decision, statuses, selectionFilters, graphRecipes }) +
+        "\n",
+    );
     return decision.status === "blocked" ? 3 : 0;
   }
   if (role === "coding" && (!task.requiredChecks.length || profile.policy.allowShell !== true))
@@ -234,6 +254,7 @@ export async function runAgentCommand(
         decision,
         statuses,
         models: policy.models,
+        ...(graphReader ? { graphReader } : {}),
         role,
         prompt: taskPrompt,
         title: task.title,
@@ -254,7 +275,7 @@ export async function runAgentCommand(
         snapshotWorkspace: (protectedPaths) => nativeWorkspace(root, protectedPaths),
         graphContext: async (signal) =>
           profile.setup?.integrations.graphify
-            ? graphContext(root, taskPrompt, signal)
+            ? graphContext(root, taskPrompt, signal, task.callerSymbol)
             : { state: "disabled", text: "", inferenceTokens: 0 },
         hasSecret: (output) => secretFindings("check-output", output).length > 0,
         saveReceipt: (receipt) =>

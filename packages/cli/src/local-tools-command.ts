@@ -4,6 +4,7 @@ import {join,resolve,relative,isAbsolute} from 'node:path';
 import {resolveExecutable,allowedProjectPath} from '@vpr/runtime';
 import {createSafeProcessRunner} from '@vpr/quality';
 import type {CliIo} from './cli.js';
+import {queryInverseCalls} from './inverse-calls.js';
 import {managedArchifyRoot} from './archify-install.js';
 
 export async function localToolPaths(){
@@ -20,6 +21,14 @@ export async function runLocalToolsCommand(args:readonly string[],io:CliIo,signa
   const graph=join(root,'.vpr','graphify','graphify-out','graph.json');
   if(args[0]==='doctor'){
     io.stdout(JSON.stringify({project:root,graphify:{available:await exists(paths.graphify),graphAvailable:await exists(graph)},archify:{available:await exists(paths.archify)},inferenceTokens:0})+'\n');return 0;
+  }
+  if(args[0]==='callers'){
+    const symbol=flag('--symbol');
+    if(!symbol?.trim())throw Error('callers requires --symbol');
+    if(!await exists(graph)){io.stdout(JSON.stringify({state:'unavailable',inferenceTokens:0})+'\n');return 3;}
+    const result=await queryInverseCalls(root,symbol,Number(flag('--depth')??2));
+    io.stdout(JSON.stringify({...result,inferenceTokens:0})+'\n');
+    return result.state==='ready'?0:3;
   }
   let program:string,argv:string[];
   if(args[0]==='graph'){
@@ -43,7 +52,7 @@ export async function runLocalToolsCommand(args:readonly string[],io:CliIo,signa
     if(escapes(relative(root,await realpath(resolve(output,'..')))))throw new TypeError('Diagram output parent escapes project');
     if(!await exists(paths.archify)){io.stdout(JSON.stringify({state:'unavailable',reason:'Install Archify or set VPR_ARCHIFY_HOME',inferenceTokens:0})+'\n');return 3;}
     program=process.execPath;argv=[paths.archify,'deliver',type,candidate,output,'--quality','showcase','--json'];
-  }else{io.stderr('Usage: vpr tools <doctor|graph|query|diagram> --project <path> [options]\n');return 2;}
+  }else{io.stderr('Usage: vpr tools <doctor|graph|query|callers|diagram> --project <path> [options]\n');return 2;}
   if(!await exists(program)){io.stdout(JSON.stringify({state:'unavailable',reason:'Local tool is not installed; run init provisioning',inferenceTokens:0})+'\n');return 3;}
   const result=await createSafeProcessRunner([program])({program,args:argv,cwd:root,timeoutMs:120000,maxOutputBytes:1_048_576,...(signal?{signal}:{})});
   io.stdout(JSON.stringify({state:result.exitCode===0&&!result.timedOut&&!result.outputTruncated?'ready':'failed',command:args[0],exitCode:result.exitCode,timedOut:result.timedOut,outputTruncated:result.outputTruncated,stdout:result.stdout,stderr:result.stderr,inferenceTokens:0})+'\n');

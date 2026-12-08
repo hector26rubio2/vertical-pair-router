@@ -77,7 +77,7 @@ test("models plan and quota require an input file", async () => {
 });
 
 test("unknown models subcommand or missing query prints query usage", async () => {
-  const usage = "Usage: vpr models query --query <task> [--project <path>]\n";
+  const usage = "Usage: vpr models query --query <task> [--project <path>] [--live-status]\n";
   assert.deepEqual(await capture(["models"]), {
     code: 2,
     stdout: "",

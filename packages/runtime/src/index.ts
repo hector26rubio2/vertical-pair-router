@@ -16,7 +16,7 @@ export {
 export { CapabilityRegistry } from "./capability-registry.js";
 export { resolveExecutable } from "./resolve-executable.js";
 export { inspectCodexAccount, normalizeCodexLimits } from './codex-account-status.js';
-export { inspectProvider, filterNativeModels, type NativeProviderStatus } from './native-providers.js';
+export { inspectProvider, filterNativeModels, requestedModelEffort, type NativeProviderStatus } from './native-providers.js';
 export {runNativeAgent, allowedProjectPath, type NativeAgentRequest, type NativeAgentResult} from './native-agent.js';
 export {readUsage,formatUsage,recordUsage,accountKey,readAccountObservation} from './usage-ledger.mjs';
 export { builtInAdapterDescriptors } from "./adapter-descriptors.js";

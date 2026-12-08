@@ -4,7 +4,7 @@ import type {
   IdPrefix,
   Run,
   RunState,
-  StorageAdapter,
+  ConditionalEventStorage,
   Story,
   Task
 } from "@vpr/contracts";
@@ -35,6 +35,7 @@ export interface StoryProposal {
   readonly story: Story;
   readonly duplicateOf?: EntityId;
   readonly observedEventCount: number;
+  readonly observedLastEventId?: EntityId | null;
 }
 
 export interface StoryPatchProposal {
@@ -64,7 +65,7 @@ export interface PlanningHandoff {
 
 export interface BacklogServiceOptions {
   readonly projectId: EntityId;
-  readonly storage: StorageAdapter;
+  readonly storage: ConditionalEventStorage;
   readonly actor: string;
   readonly confirmation: "required" | "auto";
   readonly now: () => string;
@@ -91,6 +92,7 @@ interface BacklogState {
   readonly tasks: Map<EntityId, Task>;
   readonly runs: Map<EntityId, Run>;
   readonly eventCount: number;
+  readonly lastEventId: EntityId | null;
 }
 
 export class BacklogService {
@@ -116,7 +118,8 @@ export class BacklogService {
         updatedAt: now
       },
       ...(duplicate === undefined ? {} : { duplicateOf: duplicate.story.storyId }),
-      observedEventCount: state.eventCount
+      observedEventCount: state.eventCount,
+      observedLastEventId: state.lastEventId
     };
   }
 
@@ -131,15 +134,17 @@ export class BacklogService {
         ? undefined
         : state.stories.get(proposal.duplicateOf);
       if (existing === undefined) throw new BacklogConflictError("Duplicate Story no longer exists");
+      if (normalize(existing.story.title) !== normalize(proposal.story.title)) {
+        throw new BacklogConflictError("Duplicate Story was renamed after preview");
+      }
       return existing;
     }
-    if (state.eventCount !== proposal.observedEventCount) {
+    if (state.eventCount !== proposal.observedEventCount ||
+        (proposal.observedLastEventId !== undefined && proposal.observedLastEventId !== state.lastEventId)) {
       throw new BacklogConflictError("Backlog changed after Story preview");
     }
     const record = { story: proposal.story, revision: 1 } as const;
-    await this.#append("backlog.story.created", { record }, {
-      storyId: proposal.story.storyId
-    });
+    await this.#commit(state, [this.#event("backlog.story.created", { record }, { storyId: proposal.story.storyId })]);
     return record;
   }
 
@@ -173,14 +178,15 @@ export class BacklogService {
     options: { readonly confirmed?: boolean } = {}
   ): Promise<StoryRecord> {
     this.#requireConfirmation(options.confirmed);
-    const current = await this.getStory(proposal.story.storyId);
+    const state = await this.#readState();
+    const current = state.stories.get(proposal.story.storyId);
     if (current === undefined || current.revision !== proposal.expectedRevision) {
       throw new BacklogConflictError("Story changed after patch preview");
     }
     if (proposal.action === "none") return current;
     validateStoryDraft(proposal.story);
     const record = { story: proposal.story, revision: current.revision + 1 } as const;
-    await this.#append("backlog.story.updated", { record }, { storyId: proposal.story.storyId });
+    await this.#commit(state, [this.#event("backlog.story.updated", { record }, { storyId: proposal.story.storyId })]);
     return record;
   }
 
@@ -201,7 +207,8 @@ export class BacklogService {
     workflow: WorkflowKind,
     slices: readonly PlannedSlice[]
   ): Promise<readonly Task[]> {
-    const story = await this.getStory(storyId);
+    const state = await this.#readState();
+    const story = state.stories.get(storyId);
     if (story === undefined) throw new RangeError(`Unknown Story: ${storyId}`);
     if (story.story.status !== "READY" && story.story.status !== "IN_PROGRESS") {
       throw new BacklogConflictError("Tasks require a Story with resolved questions and acceptance criteria");
@@ -225,9 +232,7 @@ export class BacklogService {
         workflow === "bugfix-complex",
       status: slice.dependsOn.length === 0 ? "READY" : "PENDING"
     }));
-    for (const task of tasks) {
-      await this.#append("backlog.task.created", { task }, { storyId, taskId: task.taskId });
-    }
+    await this.#commit(state, tasks.map(task => this.#event("backlog.task.created", { task }, { storyId, taskId: task.taskId })));
     return tasks;
   }
 
@@ -244,7 +249,8 @@ export class BacklogService {
     storyId: EntityId,
     to: Story["status"]
   ): Promise<StoryRecord> {
-    const current = await this.getStory(storyId);
+    const state = await this.#readState();
+    const current = state.stories.get(storyId);
     if (current === undefined) throw new RangeError(`Unknown Story: ${storyId}`);
     const allowed: Readonly<Record<Story["status"], readonly Story["status"][]>> = {
       DRAFT: ["READY", "BLOCKED"],
@@ -263,7 +269,7 @@ export class BacklogService {
       story: { ...current.story, status: to, updatedAt: this.#options.now() },
       revision: current.revision + 1
     } as const;
-    await this.#append("backlog.story.updated", { record }, { storyId });
+    await this.#commit(state, [this.#event("backlog.story.updated", { record }, { storyId })]);
     return record;
   }
 
@@ -287,15 +293,25 @@ export class BacklogService {
       throw new BacklogConflictError("A Task cannot become READY before its dependencies complete");
     }
     const task = { ...current, status: to };
-    await this.#append("backlog.task.updated", { task }, { storyId: task.storyId, taskId });
-    if (to === "COMPLETED") await this.#promoteDependants(taskId);
+    state.tasks.set(taskId, task);
+    const updated = [task];
+    if (to === "COMPLETED") {
+      for (const candidate of state.tasks.values()) {
+        if (candidate.status === "PENDING" && candidate.dependencies.includes(taskId) &&
+            candidate.dependencies.every(id => state.tasks.get(id)?.status === "COMPLETED")) {
+          updated.push({...candidate, status: "READY"});
+        }
+      }
+    }
+    await this.#commit(state, updated.map(task => this.#event("backlog.task.updated", {task}, {storyId: task.storyId, taskId: task.taskId})));
     return task;
   }
 
   public async createPlanningHandoff(storyId: EntityId): Promise<PlanningHandoff> {
-    const story = await this.getStory(storyId);
+    const state = await this.#readState();
+    const story = state.stories.get(storyId);
     if (story === undefined) throw new RangeError(`Unknown Story: ${storyId}`);
-    const tasks = await this.listTasks(storyId);
+    const tasks = [...state.tasks.values()].filter(task => task.storyId === storyId);
     return {
       storyId,
       storyRevision: story.revision,
@@ -306,7 +322,8 @@ export class BacklogService {
   }
 
   public async createRun(taskId: EntityId): Promise<Run> {
-    const task = await this.getTask(taskId);
+    const state = await this.#readState();
+    const task = state.tasks.get(taskId);
     if (task === undefined) throw new RangeError(`Unknown Task: ${taskId}`);
     if (task.status !== "READY" && task.status !== "RUNNING") {
       throw new BacklogConflictError(`Cannot create a Run for Task in ${task.status}`);
@@ -320,16 +337,17 @@ export class BacklogService {
       createdAt: now,
       updatedAt: now
     };
-    await this.#append("backlog.run.created", { run }, { taskId, runId: run.runId });
+    await this.#commit(state, [this.#event("backlog.run.created", { run }, { taskId, runId: run.runId })]);
     return run;
   }
 
   public async transitionRun(runId: EntityId, to: RunState): Promise<Run> {
-    const current = await this.getRun(runId);
+    const state = await this.#readState();
+    const current = state.runs.get(runId);
     if (current === undefined) throw new RangeError(`Unknown Run: ${runId}`);
     const run = applyRunTransition(current, to, this.#options.now());
     if (run === current) return current;
-    await this.#append("backlog.run.transitioned", { run }, { taskId: run.taskId, runId });
+    await this.#commit(state, [this.#event("backlog.run.transitioned", { run }, { taskId: run.taskId, runId })]);
     return run;
   }
 
@@ -341,29 +359,17 @@ export class BacklogService {
     return [...(await this.#readState()).runs.values()];
   }
 
-  async #promoteDependants(completedTaskId: EntityId): Promise<void> {
-    const state = await this.#readState();
-    for (const candidate of state.tasks.values()) {
-      if (candidate.status !== "PENDING" || !candidate.dependencies.includes(completedTaskId)) continue;
-      const ready = candidate.dependencies.every(
-        (dependency) => state.tasks.get(dependency)?.status === "COMPLETED"
-      );
-      if (ready) {
-        const task = { ...candidate, status: "READY" as const };
-        await this.#append("backlog.task.updated", { task }, {
-          storyId: task.storyId,
-          taskId: task.taskId
-        });
-      }
-    }
+  async #commit(state: BacklogState, events: readonly DomainEvent[]): Promise<void> {
+    if (!await this.#options.storage.appendIfCurrent(this.#options.projectId, state.lastEventId, events))
+      throw new BacklogConflictError("Project changed during backlog mutation; refresh and retry");
   }
 
-  async #append(
+  #event(
     type: string,
     payload: Readonly<Record<string, unknown>>,
     ids: { readonly storyId?: EntityId; readonly taskId?: EntityId; readonly runId?: EntityId }
-  ): Promise<void> {
-    const event: DomainEvent = {
+  ): DomainEvent {
+    return {
       schemaVersion: 1,
       eventId: this.#options.nextId("evt"),
       occurredAt: this.#options.now(),
@@ -373,31 +379,17 @@ export class BacklogService {
       type,
       payload
     };
-    await this.#options.storage.appendEvent(event);
   }
 
   async #readState(): Promise<BacklogState> {
     const events = await this.#options.storage.readEvents(this.#options.projectId);
-    const stories = new Map<EntityId, StoryRecord>();
-    const storyVersions = new Map<EntityId, StoryRecord[]>();
-    const tasks = new Map<EntityId, Task>();
-    const runs = new Map<EntityId, Run>();
-    for (const event of events) {
-      if (event.type === "backlog.story.created" || event.type === "backlog.story.updated") {
-        const record = event.payload.record as StoryRecord;
-        stories.set(record.story.storyId, record);
-        const versions = storyVersions.get(record.story.storyId) ?? [];
-        versions.push(record);
-        storyVersions.set(record.story.storyId, versions);
-      } else if (event.type === "backlog.task.created" || event.type === "backlog.task.updated") {
-        const task = event.payload.task as Task;
-        tasks.set(task.taskId, task);
-      } else if (event.type === "backlog.run.created" || event.type === "backlog.run.transitioned") {
-        const run = event.payload.run as Run;
-        runs.set(run.runId, run);
-      }
-    }
-    return { stories, storyVersions, tasks, runs, eventCount: events.length };
+    return projectBacklog(events);
+  }
+
+  public async snapshot() {
+    const events = await this.#options.storage.readEvents(this.#options.projectId);
+    const state = projectBacklog(events);
+    return {events, stories: [...state.stories.values()], tasks: [...state.tasks.values()], runs: [...state.runs.values()]};
   }
 
   #requireConfirmation(confirmed: boolean | undefined): void {
@@ -405,6 +397,29 @@ export class BacklogService {
       throw new ConfirmationRequiredError();
     }
   }
+}
+
+function projectBacklog(events: readonly DomainEvent[]): BacklogState {
+  const stories = new Map<EntityId, StoryRecord>();
+  const storyVersions = new Map<EntityId, StoryRecord[]>();
+  const tasks = new Map<EntityId, Task>();
+  const runs = new Map<EntityId, Run>();
+  for (const event of events) {
+    if (event.type === "backlog.story.created" || event.type === "backlog.story.updated") {
+      const record = event.payload.record as StoryRecord;
+      stories.set(record.story.storyId, record);
+      const versions = storyVersions.get(record.story.storyId) ?? [];
+      versions.push(record);
+      storyVersions.set(record.story.storyId, versions);
+    } else if (event.type === "backlog.task.created" || event.type === "backlog.task.updated") {
+      const task = event.payload.task as Task;
+      tasks.set(task.taskId, task);
+    } else if (event.type === "backlog.run.created" || event.type === "backlog.run.transitioned") {
+      const run = event.payload.run as Run;
+      runs.set(run.runId, run);
+    }
+  }
+  return { stories, storyVersions, tasks, runs, eventCount: events.length, lastEventId: events.at(-1)?.eventId ?? null };
 }
 
 function validateStoryDraft(draft: StoryDraft | Story): void {

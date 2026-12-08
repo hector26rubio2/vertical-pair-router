@@ -548,7 +548,7 @@ async function runInit(args: readonly string[], io: CliIo): Promise<number> {
 
 function usage(io: CliIo): number {
   io.stderr(
-    "Usage: vpr doctor --db <path> | vpr init --project <path> [--interactive] [--integrations husky,graphify,archify] [--apply] | vpr tools <doctor|graph|query|diagram> --project <path> | " +
+    "Usage: vpr doctor --db <path> | vpr init --project <path> [--interactive] [--integrations husky,graphify,archify] [--apply] | vpr tools <doctor|graph|query|callers|diagram> --project <path> | " +
       "vpr story --db <path> --project-id <id> --input <json> [--apply] | " +
       "vpr data export --db <path> --project-id <id> --out <jsonl> | " +
       "vpr data retention --db <path> --project-id <id> --before <iso> [--apply --confirm <id>] | " +

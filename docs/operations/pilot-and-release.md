@@ -160,8 +160,9 @@ vpr models plan --project . --input solicitud.json --capability-query "revisión
 `--capability-query` recupera fichas oficiales locales, sus fuentes y caducidad;
 añade candidatos configurados sin autorizar otros proveedores ni afirmar que
 son óptimos. No usa embeddings remotos ni un modelo para elegir otro modelo.
-`--live-status` verifica modelos/esfuerzos Codex y consulta su cuota antes de
-proponer. Excluye un proveedor cuyo límite reciente está alcanzado. Los datos
+`--live-status` consulta el cat�logo y la cuota de los proveedores nativos permitidos
+(Codex, Copilot y Claude). Aplica los mismos filtros de selecci�n que la ejecuci�n.
+Claude confirma el acceso al modelo individual al ejecutar. Excluye un proveedor cuyo límite reciente está alcanzado. Los datos
 de más de cinco minutos pasan a desconocidos. `requireKnownCapacity:true`
 bloquea propuestas sin capacidad conocida; el valor por defecto permite cuota
 desconocida y la muestra explícitamente. No convierte dólares API en créditos.

@@ -116,6 +116,10 @@ export interface StorageAdapter {
   close(): Promise<void>;
 }
 
+export interface ConditionalEventStorage extends StorageAdapter {
+  appendIfCurrent(projectId: EntityId, lastEventId: EntityId | null, events: readonly DomainEvent[]): Promise<boolean>;
+}
+
 export interface ProcessRequest {
   readonly program: string;
   readonly args: readonly string[];

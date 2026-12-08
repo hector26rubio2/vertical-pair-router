@@ -1,4 +1,5 @@
 import {validateEvidence, type EvidenceRecord, type Handoff} from '@vpr/contracts';
+import {randomUUID} from 'node:crypto';
 import {freezeHandoff, validateFrozenHandoff, randomizeCells, scheduleStories,
   allocateSharedDesign, type FrozenHandoff, type ExperimentStory} from './protocol.js';
 
@@ -8,6 +9,7 @@ export const escalationReasons = ['security', 'public-api', 'cross-module', 'inv
 export interface PhaseInput {
   readonly phase: Phase; readonly model: string; readonly taskId: string;
   readonly cellId: string; readonly limits: Limits; readonly designer?: string;
+  readonly workspaceId?: string;
   readonly frozenPlan?: FrozenHandoff; readonly story?: ExperimentStory;
   readonly cacheCondition?: string; readonly repaired?: boolean;
   readonly explorationContext?: string;
@@ -27,6 +29,7 @@ export interface CampaignPorts {
   phase(input: PhaseInput & {readonly signal: AbortSignal;
     readonly onReceipt: (record: EvidenceRecord) => Promise<void>}): Promise<PhaseOutput>;
   persist(record: EvidenceRecord): Promise<void>;
+  checkIntegration?(input: PhaseInput & {readonly signal: AbortSignal}): Promise<EvidenceRecord['checks']>;
 }
 interface Control {readonly nativeApproval?: 'explicitly-approved'; readonly signal?: AbortSignal}
 function authorize(ports: CampaignPorts, control: Control) {
@@ -60,7 +63,7 @@ async function phase(input: PhaseInput, ports: CampaignPorts, control: Control):
   try {
     signal.throwIfAborted();
     const output = await Promise.race([ports.phase({...input, signal, onReceipt: save}), cancelled]);
-    if (output.record) await save(output.record);
+    if (output.record && output.record !== last) await save(output.record);
     if (output.record?.turns !== null && output.record?.turns !== undefined && output.record.turns > input.limits.turns) {
       return {...output, status: 'failed', reason: 'turnos_agotados'};
     }
@@ -180,6 +183,9 @@ export interface HierarchicalPorts extends CampaignPorts {
 export async function runHierarchicalTrial(spec: {readonly taskId: string; readonly triager: string; readonly designer: string;
   readonly advancedDesigner: string; readonly reviewer: string; readonly limits: Limits}, ports: HierarchicalPorts, control: Control = {}) {
   authorize(ports, control);
+  const integrated = ports.mode === 'native';
+  if (integrated && !ports.checkIntegration) throw new Error('Native hierarchical campaign requires integrated acceptance checks');
+  const workspaceId = integrated ? randomUUID() : null;
   const triage = await phase({phase: 'triage', model: spec.triager, taskId: spec.taskId, cellId: spec.taskId + ':triage', limits: spec.limits}, ports, control);
   if (triage.status !== 'passed') throw new Error('Triage failed; receipts preserved');
   if (triage.escalate && (!triage.escalationReason || !escalationReasons.includes(triage.escalationReason))) {
@@ -189,23 +195,54 @@ export async function runHierarchicalTrial(spec: {readonly taskId: string; reado
   const design = await phase({phase: 'design', model: designer, taskId: spec.taskId, cellId: spec.taskId + ':design', limits: spec.limits}, ports, control);
   if (design.status !== 'passed' || !design.handoff || !design.stories?.length) throw new Error('Design requires a handoff and stories');
   const frozenPlan = freezeHandoff(design.handoff);
-  const tasks = await ports.materializeTasks(design.stories), assignments = [];
-  for (const task of tasks) {
+  scheduleStories(design.stories);
+  const tasks = await ports.materializeTasks(design.stories);
+  const taskIds = new Map(tasks.map(task => [task.id, task.taskId]));
+  if (tasks.length !== design.stories.length || new Set(taskIds.values()).size !== tasks.length ||
+      design.stories.some(story => !taskIds.get(story.id)?.trim())) {
+    throw new Error('Materialization requires one distinct Task per designed Story');
+  }
+  const assignments = [];
+  for (const story of design.stories) {
+    const task = {...story, taskId: taskIds.get(story.id)!};
     const route = await ports.routeStory(task);
     assignments.push({...task, model: route.executorId, shadow: route.shadow});
   }
   const runs: (ReviewedResult & {storyId: string})[] = [];
-  for (const wave of scheduleStories(assignments)) {
+  const integrationInputs: PhaseInput[] = [];
+  for (const wave of scheduleStories(assignments, integrated ? 1 : 2)) {
     control.signal?.throwIfAborted();
-    const blocked = wave.filter(story => runs.some(run => story.dependencies.includes(run.storyId) && !run.accepted));
+    const blocked = wave.filter(story => runs.some(run => !run.accepted && (integrated || story.dependencies.includes(run.storyId))));
     for (const story of blocked) runs.push({storyId: story.id, accepted: false, phases: [], cost: unavailableCost(), escalation: true});
-    const results = await Promise.all(wave.filter(story => !blocked.includes(story)).map(async story => ({storyId: story.id,
-      ...await reviewedExecution({taskId: spec.taskId, cellId: spec.taskId + ':' + story.id, executor: story.model,
-        reviewer: spec.reviewer, designer, story, frozenPlan, limits: spec.limits}, ports, control)})));
+    const results = await Promise.all(wave.filter(story => !blocked.includes(story)).map(async story => {
+      const input = {taskId: story.taskId, cellId: spec.taskId + ':' + story.id, executor: story.model,
+        reviewer: spec.reviewer, designer, story, frozenPlan, limits: spec.limits, ...(workspaceId ? {workspaceId} : {})};
+      const execution = await reviewedExecution(input, ports, control);
+      if (integrated && execution.accepted) integrationInputs.push({...input, phase: 'implement', model: story.model});
+      return {storyId: story.id, ...execution};
+    }));
     runs.push(...results);
   }
+  const integrationChecks = [];
+  if (integrated && runs.every(run => run.accepted)) {
+    for (const input of integrationInputs) {
+      const timeout = AbortSignal.timeout(Math.min(input.limits.wallMs, design.handoff.limits.wallMs));
+      const signal = control.signal ? AbortSignal.any([control.signal, timeout]) : timeout;
+      signal.throwIfAborted();
+      let abort!: () => void;
+      const cancelled = new Promise<never>((_, reject) => {
+        abort = () => reject(signal.reason);
+        signal.addEventListener('abort', abort, {once: true});
+      });
+      const checks = await Promise.race([ports.checkIntegration!({...input, signal}), cancelled])
+        .finally(() => signal.removeEventListener('abort', abort));
+      integrationChecks.push({taskId: input.taskId, checks});
+    }
+  }
   return {status: ports.mode, protocol: 'hierarchical-v1', designer, escalationReason: triage.escalationReason ?? null,
-    assignments, runs, accepted: runs.every(run => run.accepted),
+    assignments, runs, skippedStories: runs.filter(run => run.phases.length === 0).map(run => run.storyId),
+    integrationChecks, accepted: runs.every(run => run.accepted) && integrationChecks.every(({checks}) =>
+      checks.external === true && checks.regression === true && checks.build === true),
     escalatedStories: runs.filter(run => run.escalation).length,
     returnedToDesigner: runs.filter(run => run.escalation).map(run => run.storyId),
     cost: costs([triage, design, ...runs.flatMap(run => run.phases)])};

@@ -27,3 +27,14 @@ test('listing Haiku through another provider cannot bypass the required context 
   const result=filterNativeModels([model],['copilot'],[ready('copilot',model.model)])[0]!;
   assert.equal(result.eligible,false);assert.ok(result.reasons.includes('haiku-context-preflight-unavailable-for-provider'));
 });
+
+test('Copilot selects only listed models and validates explicit effort against the account catalog', () => {
+  const model: AgentModel = {id:'astra', provider:'copilot', model:'gpt-6.2-astra', tier:'high', roles:['coding']};
+  const status = ready('copilot', model.model);
+  const catalog = {...status, models: [{model:model.model, supportedEfforts:[], access:'listed' as const}]};
+  const evaluate = (entry:AgentModel, state:NativeProviderStatus) => filterNativeModels([entry], ['copilot'], [state])[0]!;
+  assert.equal(evaluate(model,catalog).eligible,true);
+  assert.ok(evaluate({...model,effort:'high'},catalog).reasons.includes('effort-not-supported'));
+  assert.equal(evaluate({...model,effort:'medium'},status).eligible,true);
+  assert.equal(evaluate(model,{...catalog,models:[]}).eligible,false);
+});

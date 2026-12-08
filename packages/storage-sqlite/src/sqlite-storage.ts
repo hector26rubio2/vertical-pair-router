@@ -2,7 +2,7 @@ import { mkdir, open, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 
-import type { DomainEvent, EntityId, StorageAdapter } from "@vpr/contracts";
+import type { DomainEvent, EntityId, ConditionalEventStorage } from "@vpr/contracts";
 
 interface EventRow {
   readonly content_json: string;
@@ -10,7 +10,7 @@ interface EventRow {
 
 const schemaVersion = 1;
 
-export class SqliteStorage implements StorageAdapter {
+export class SqliteStorage implements ConditionalEventStorage {
   readonly #path: string;
   readonly #busyTimeoutMs: number;
   #database: DatabaseSync | undefined;
@@ -72,25 +72,43 @@ export class SqliteStorage implements StorageAdapter {
   }
 
   public async appendEvent(event: DomainEvent): Promise<void> {
-    assertSafePayload(event.payload);
-    const database = this.#requireDatabase();
-    const content = JSON.stringify(event);
-    const existing = database
-      .prepare("SELECT content_json FROM domain_events WHERE event_id = ?")
-      .get(event.eventId) as EventRow | undefined;
+    this.#insertEvent(this.#requireDatabase(), event);
+  }
 
-    if (existing !== undefined) {
-      if (existing.content_json !== content) {
-        throw new Error(`Event id ${event.eventId} already exists with different content`);
+  public async appendIfCurrent(projectId: EntityId, lastEventId: EntityId | null, events: readonly DomainEvent[]): Promise<boolean> {
+    const db = this.#requireDatabase();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const last = db.prepare("SELECT event_id FROM domain_events WHERE project_id = ? ORDER BY sequence DESC LIMIT 1")
+        .get(projectId) as {event_id: string} | undefined;
+      if ((last?.event_id ?? null) !== lastEventId) {
+        db.exec("ROLLBACK");
+        return false;
       }
-      return;
+      for (const event of events) {
+        if (event.projectId !== projectId) throw new Error("Event belongs to another project");
+        this.#insertEvent(db, event);
+      }
+      db.exec("COMMIT");
+      return true;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
     }
+  }
 
-    database
-      .prepare(
-        "INSERT INTO domain_events(event_id, project_id, occurred_at, content_json) VALUES (?, ?, ?, ?)"
-      )
-      .run(event.eventId, event.projectId, event.occurredAt, content);
+  #insertEvent(database: DatabaseSync, event: DomainEvent): void {
+    assertSafePayload(event.payload);
+    const content = JSON.stringify(event);
+    const result = database.prepare(
+      "INSERT INTO domain_events(event_id, project_id, occurred_at, content_json) VALUES (?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING"
+    ).run(event.eventId, event.projectId, event.occurredAt, content);
+    if (result.changes) return;
+    const existing = database.prepare("SELECT content_json FROM domain_events WHERE event_id = ?")
+      .get(event.eventId) as EventRow | undefined;
+    if (existing?.content_json !== content) {
+      throw new Error(`Event id ${event.eventId} already exists with different content`);
+    }
   }
 
   public async readEvents(projectId: EntityId): Promise<readonly DomainEvent[]> {

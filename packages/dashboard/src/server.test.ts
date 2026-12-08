@@ -130,7 +130,10 @@ test("serves an authenticated local snapshot and protects mutations", async (con
   assert.ok(!nativeText.includes("MUST NOT LEAVE DTO"));
   assert.ok(!nativeText.includes("privatePrompt"));
   assert.equal(JSON.parse(nativeText).records[0].outputTokens, 3);
+  const reads = context.mock.method(storage, "readEvents");
   const snapshotResponse = await fetch(`${origin}/api/snapshot`, { headers: auth });
+  assert.equal(reads.mock.callCount(), 1);
+  reads.mock.restore();
   assert.equal(snapshotResponse.status, 200);
   const snapshot = (await snapshotResponse.json()) as {
     glossary: { term: string; aliases: string[]; status: string }[];

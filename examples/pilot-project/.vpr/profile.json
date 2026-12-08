@@ -12,6 +12,10 @@
     {"id":"copilot-luna","provider":"copilot","model":"gpt-6-luna","effort":"low","tier":"light","roles":["inventory","coding"]},
     {"id":"copilot-terra","provider":"copilot","model":"gpt-6.1-terra","effort":"medium","tier":"standard","roles":["coding","review"]},
     {"id":"copilot-sonnet","provider":"copilot","model":"claude-sonnet-5.5","effort":"medium","tier":"standard","roles":["orchestrator","coding","review"]},
-    {"id":"copilot-sol","provider":"copilot","model":"gpt-6.1-sol","effort":"medium","tier":"high","roles":["orchestrator","coding","review"]}
+    {"id":"copilot-sol","provider":"copilot","model":"gpt-6.1-sol","effort":"medium","tier":"high","roles":["orchestrator","coding","review"]},
+    {"id":"codex-62-sol","provider":"codex","model":"gpt-6.2-sol","effort":"medium","tier":"high","roles":["orchestrator","coding","review"]},
+    {"id":"codex-62-astra","provider":"codex","model":"gpt-6.2-astra","effort":"medium","tier":"high","roles":["orchestrator","coding","review"]},
+    {"id":"copilot-62-sol","provider":"copilot","model":"gpt-6.2-sol","tier":"high","roles":["orchestrator","coding","review"]},
+    {"id":"copilot-62-astra","provider":"copilot","model":"gpt-6.2-astra","tier":"high","roles":["orchestrator","coding","review"]}
   ]}
 }

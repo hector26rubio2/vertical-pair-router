@@ -53,7 +53,7 @@ function overlap(left: readonly string[], right: readonly string[]): boolean {
     return x === y || x.startsWith(y + '/') || y.startsWith(x + '/');
   }));
 }
-export function scheduleStories(stories: readonly ExperimentStory[], maxWorkers = 2): ExperimentStory[][] {
+export function scheduleStories<T extends ExperimentStory>(stories: readonly T[], maxWorkers = 2): T[][] {
   if (!Number.isInteger(maxWorkers) || maxWorkers < 1 || maxWorkers > 2) throw new TypeError('Invalid worker limit');
   const ids = new Set(stories.map(story => story.id));
   if (stories.some(story => !story.id || !story.model || !story.files.length || story.files.some(path =>
@@ -62,12 +62,12 @@ export function scheduleStories(stories: readonly ExperimentStory[], maxWorkers 
   }
   if (ids.size !== stories.length) throw new TypeError('Duplicate story');
   if (stories.some(story => story.dependencies.some(id => !ids.has(id)))) throw new TypeError('Unknown dependency');
-  const done = new Set<string>(), waves: ExperimentStory[][] = [];
+  const done = new Set<string>(), waves: T[][] = [];
   while (done.size < stories.length) {
     const ready = stories.filter(story => !done.has(story.id) && story.dependencies.every(id => done.has(id)));
     ready.sort((a, b) => a.model.localeCompare(b.model) || a.id.localeCompare(b.id));
     if (!ready.length) throw new Error('Story dependency cycle');
-    const wave: ExperimentStory[] = [];
+    const wave: T[] = [];
     for (const story of ready) {
       if (wave.length < maxWorkers && !wave.some(other => overlap(story.files, other.files))) wave.push(story);
     }
